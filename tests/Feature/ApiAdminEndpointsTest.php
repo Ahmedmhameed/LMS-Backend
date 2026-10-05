@@ -1,0 +1,190 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Course;
+use App\Models\Setting;
+use App\Models\User;
+use App\Services\ActivityLogService;
+use App\Services\AnalyticsService;
+use Illuminate\Contracts\Auth\Access\Gate;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
+use Tests\TestCase;
+
+class ApiAdminEndpointsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        app(PermissionRegistrar::class)->registerPermissions(app(Gate::class));
+
+        foreach (['admin', 'teacher', 'student'] as $role) {
+            Role::create(['name' => $role, 'guard_name' => 'web']);
+        }
+
+        config(['ai.models' => ['gpt-4o' => 'GPT-4o', 'gpt-4o-mini' => 'GPT-4o mini']]);
+        config(['ai.defaults' => [
+            'primary_model' => 'gpt-4o',
+            'fallback_model' => 'gpt-4o-mini',
+            'timeout_ms' => 30000,
+            'max_retries' => 3,
+            'token_limit' => 16000,
+            'temperature' => 0.2,
+            'grading_mode' => 'review_required',
+        ]]);
+
+        // Ensure the analytics/activity services resolve (they touch real tables).
+        $this->app->make(AnalyticsService::class);
+        $this->app->make(ActivityLogService::class);
+    }
+
+    private function admin(): User
+    {
+        return User::factory()->create()->syncRoles('admin');
+    }
+
+    private function teacher(): User
+    {
+        return User::factory()->create()->syncRoles('teacher');
+    }
+
+    public function test_non_admin_is_forbidden_on_every_admin_route(): void
+    {
+        $teacher = $this->teacher();
+        $other = User::factory()->create()->syncRoles('student');
+        $target = User::factory()->create()->syncRoles('teacher');
+
+        foreach ([$teacher, $other] as $user) {
+            $this->actingAs($user, 'sanctum');
+
+            $this->getJson('/api/v1/admin/users')->assertStatus(403);
+            $this->getJson("/api/v1/admin/users/{$target->id}")->assertStatus(403);
+            $this->putJson("/api/v1/admin/users/{$target->id}", ['name' => 'x', 'email' => 'x@y.z'])->assertStatus(403);
+            $this->deleteJson("/api/v1/admin/users/{$target->id}")->assertStatus(403);
+            $this->getJson('/api/v1/admin/ai-settings')->assertStatus(403);
+            $this->putJson('/api/v1/admin/ai-settings', [])->assertStatus(403);
+            $this->getJson('/api/v1/admin/analytics')->assertStatus(403);
+            $this->getJson('/api/v1/admin/activity-log')->assertStatus(403);
+        }
+    }
+
+    public function test_admin_can_list_users_filtered_by_role_and_status(): void
+    {
+        $this->teacher();
+        User::factory()->create()->syncRoles('student');
+        User::factory()->create(['email_verified_at' => null])->syncRoles('student');
+
+        $admin = $this->admin();
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/v1/admin/users?role=teacher')
+            ->assertStatus(200)
+            ->assertJsonStructure(['data' => [['id', 'name', 'email', 'roles', 'status']]])
+            ->assertJson(fn ($json) => $json->has('data')->etc());
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/v1/admin/users?status=unverified')
+            ->assertStatus(200)
+            ->assertJson(fn ($json) => $json->has('data')->etc());
+    }
+
+    public function test_admin_can_show_update_and_destroy_user(): void
+    {
+        $admin = $this->admin();
+        $target = User::factory()->create()->syncRoles('teacher');
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson("/api/v1/admin/users/{$target->id}")
+            ->assertStatus(200)
+            ->assertJsonPath('data.id', $target->id);
+
+        $this->actingAs($admin, 'sanctum')
+            ->putJson("/api/v1/admin/users/{$target->id}", [
+                'name' => 'Renamed Teacher',
+                'email' => 'renamed@example.com',
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('data.name', 'Renamed Teacher');
+
+        $this->actingAs($admin, 'sanctum')
+            ->deleteJson("/api/v1/admin/users/{$target->id}")
+            ->assertStatus(204);
+
+        $this->assertDatabaseMissing('users', ['id' => $target->id]);
+    }
+
+    public function test_admin_cannot_destroy_self(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin, 'sanctum')
+            ->deleteJson("/api/v1/admin/users/{$admin->id}")
+            ->assertStatus(403);
+    }
+
+    public function test_admin_can_read_and_update_ai_settings(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/v1/admin/ai-settings')
+            ->assertStatus(200)
+            ->assertJsonStructure(['data' => ['primary_model', 'grading_mode'], 'models']);
+
+        $this->actingAs($admin, 'sanctum')
+            ->putJson('/api/v1/admin/ai-settings', [
+                'primary_model' => 'gpt-4o',
+                'fallback_model' => 'gpt-4o-mini',
+                'timeout_ms' => 45000,
+                'max_retries' => 2,
+                'token_limit' => 32000,
+                'temperature' => 0.5,
+                'auto_release' => true,
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('data.grading_mode', 'auto_release');
+
+        $this->assertEquals('auto_release', Setting::get('ai.grading_mode'));
+    }
+
+    public function test_admin_can_read_analytics(): void
+    {
+        $admin = $this->admin();
+        Course::factory()->create();
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/v1/admin/analytics')
+            ->assertStatus(200)
+            ->assertJsonStructure([
+                'data' => ['stats', 'ai_metrics', 'course_override_rates', 'time_series'],
+            ]);
+    }
+
+    public function test_admin_can_read_activity_log_with_category_filter(): void
+    {
+        $admin = $this->admin();
+
+        activity()->useLog('CONTENT')->log('ai_questions_generated');
+        activity()->useLog('SECURITY')->log('role_assigned');
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/v1/admin/activity-log')
+            ->assertStatus(200)
+            ->assertJsonStructure(['data' => [['id', 'description', 'category', 'created_at']]]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/v1/admin/activity-log?category=SECURITY')
+            ->assertStatus(200)
+            ->assertJson(fn ($json) => $json->has('data', 1)->etc());
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/v1/admin/activity-log?category=AI')
+            ->assertStatus(200)
+            ->assertJson(fn ($json) => $json->has('data', 0)->etc());
+    }
+}
