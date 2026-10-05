@@ -1,0 +1,2 @@
+{{-- Nav partials are included by app.blade.php based on role --}}
+{{-- This file serves as an index/placeholder for the partials directory --}}
