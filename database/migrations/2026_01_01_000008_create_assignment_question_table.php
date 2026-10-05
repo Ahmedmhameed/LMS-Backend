@@ -1,0 +1,29 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('assignment_question', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('assignment_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('question_id')->constrained()->cascadeOnDelete();
+            $table->integer('order')->default(0);
+            $table->integer('points_override')->nullable();
+            $table->timestamps();
+
+            $table->unique(['assignment_id', 'question_id']);
+            $table->index('assignment_id');
+            $table->index('question_id');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('assignment_question');
+    }
+};
