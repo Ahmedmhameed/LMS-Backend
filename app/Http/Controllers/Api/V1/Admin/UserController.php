@@ -1,0 +1,73 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Http\Controllers\FormRequests\UpdateUserRequest;
+use App\Http\Resources\AdminUserResource;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+
+class UserController extends Controller
+{
+    /**
+     * Apply the role / status filters shared by the index listing.
+     * No free-text search, per project convention.
+     */
+    private function filteredUsers(Request $request): Builder
+    {
+        $query = User::query()->with('roles');
+
+        if (in_array($request->query('role'), ['admin', 'teacher', 'student'], true)) {
+            $role = $request->query('role');
+            $query->whereHas('roles', fn ($q) => $q->where('name', $role));
+        }
+
+        if ($request->query('status') === 'verified') {
+            $query->whereNotNull('email_verified_at');
+        } elseif ($request->query('status') === 'unverified') {
+            $query->whereNull('email_verified_at');
+        }
+
+        return $query;
+    }
+
+    public function index(Request $request)
+    {
+        $this->authorize('viewAny', User::class);
+
+        $users = $this->filteredUsers($request)
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
+
+        return AdminUserResource::collection($users);
+    }
+
+    public function show(Request $request, User $user)
+    {
+        $this->authorize('viewAny', User::class);
+
+        return new AdminUserResource($user->load('roles'));
+    }
+
+    public function update(UpdateUserRequest $request, User $user)
+    {
+        $this->authorize('update', $user);
+
+        $user->update($request->validated());
+
+        return (new AdminUserResource($user->load('roles')))
+            ->additional(['message' => 'User updated successfully.']);
+    }
+
+    public function destroy(Request $request, User $user)
+    {
+        $this->authorize('delete', $user);
+
+        $user->delete();
+
+        return response()->noContent();
+    }
+}
