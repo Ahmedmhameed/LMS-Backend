@@ -1,0 +1,760 @@
+[
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/admin/activity-log",
+    "name": "api.admin.activity-log.index",
+    "action": "App\\Http\\Controllers\\Api\\V1\\Admin\\ActivityLogController@index",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Spatie\\Permission\\Middleware\\RoleMiddleware:admin"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/admin/ai-settings",
+    "name": "api.admin.ai-settings.show",
+    "action": "App\\Http\\Controllers\\Api\\V1\\Admin\\AiSettingsController@show",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Spatie\\Permission\\Middleware\\RoleMiddleware:admin"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "PUT",
+    "uri": "api/v1/admin/ai-settings",
+    "name": "api.admin.ai-settings.update",
+    "action": "App\\Http\\Controllers\\Api\\V1\\Admin\\AiSettingsController@update",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Spatie\\Permission\\Middleware\\RoleMiddleware:admin"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/admin/analytics",
+    "name": "api.admin.analytics.index",
+    "action": "App\\Http\\Controllers\\Api\\V1\\Admin\\AnalyticsController@index",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Spatie\\Permission\\Middleware\\RoleMiddleware:admin"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/admin/users",
+    "name": "api.admin.users.index",
+    "action": "App\\Http\\Controllers\\Api\\V1\\Admin\\UserController@index",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Spatie\\Permission\\Middleware\\RoleMiddleware:admin"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/admin/users/{user}",
+    "name": "api.admin.users.show",
+    "action": "App\\Http\\Controllers\\Api\\V1\\Admin\\UserController@show",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Spatie\\Permission\\Middleware\\RoleMiddleware:admin"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "PUT",
+    "uri": "api/v1/admin/users/{user}",
+    "name": "api.admin.users.update",
+    "action": "App\\Http\\Controllers\\Api\\V1\\Admin\\UserController@update",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Spatie\\Permission\\Middleware\\RoleMiddleware:admin"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "DELETE",
+    "uri": "api/v1/admin/users/{user}",
+    "name": "api.admin.users.destroy",
+    "action": "App\\Http\\Controllers\\Api\\V1\\Admin\\UserController@destroy",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Spatie\\Permission\\Middleware\\RoleMiddleware:admin"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "POST",
+    "uri": "api/v1/ai-drafts/{draft}/approve",
+    "name": "api.ai-drafts.approve",
+    "action": "App\\Http\\Controllers\\Api\\V1\\AiDraftController@approve",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Spatie\\Permission\\Middleware\\RoleMiddleware:teacher|admin"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "POST",
+    "uri": "api/v1/ai-drafts/{draft}/reject",
+    "name": "api.ai-drafts.reject",
+    "action": "App\\Http\\Controllers\\Api\\V1\\AiDraftController@reject",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Spatie\\Permission\\Middleware\\RoleMiddleware:teacher|admin"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/analytics",
+    "name": "api.analytics.index",
+    "action": "App\\Http\\Controllers\\Api\\V1\\AnalyticsController@index",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "PUT",
+    "uri": "api/v1/answers/{answer}/override",
+    "name": "api.answers.override",
+    "action": "App\\Http\\Controllers\\Api\\V1\\GradeReviewController@override",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Spatie\\Permission\\Middleware\\RoleMiddleware:teacher|admin"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/assignments/{assignment}",
+    "name": "api.assignments.show",
+    "action": "App\\Http\\Controllers\\Api\\V1\\AssignmentController@show",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "PUT",
+    "uri": "api/v1/assignments/{assignment}",
+    "name": "api.assignments.update",
+    "action": "App\\Http\\Controllers\\Api\\V1\\AssignmentController@update",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "DELETE",
+    "uri": "api/v1/assignments/{assignment}",
+    "name": "api.assignments.destroy",
+    "action": "App\\Http\\Controllers\\Api\\V1\\AssignmentController@destroy",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "POST",
+    "uri": "api/v1/assignments/{assignment}/publish",
+    "name": "api.assignments.publish",
+    "action": "App\\Http\\Controllers\\Api\\V1\\AssignmentController@publish",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "POST",
+    "uri": "api/v1/assignments/{assignment}/questions",
+    "name": "api.assignments.questions.attach",
+    "action": "App\\Http\\Controllers\\Api\\V1\\AssignmentController@attachQuestion",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "DELETE",
+    "uri": "api/v1/assignments/{assignment}/questions/{question}",
+    "name": "api.assignments.questions.detach",
+    "action": "App\\Http\\Controllers\\Api\\V1\\AssignmentController@detachQuestion",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/assignments/{assignment}/submissions",
+    "name": "api.submissions.index",
+    "action": "App\\Http\\Controllers\\Api\\V1\\GradeReviewController@index",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Spatie\\Permission\\Middleware\\RoleMiddleware:teacher|admin"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "POST",
+    "uri": "api/v1/assignments/{assignment}/submissions",
+    "name": "api.submissions.store",
+    "action": "App\\Http\\Controllers\\Api\\V1\\SubmissionController@store",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Spatie\\Permission\\Middleware\\RoleMiddleware:student"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/assignments/{assignment}/submissions/{submission}/answers",
+    "name": "api.answers.index",
+    "action": "App\\Http\\Controllers\\Api\\V1\\AnswerController@index",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/assignments/{assignment}/submissions/{submission}/answers/{answer}",
+    "name": "api.answers.show",
+    "action": "App\\Http\\Controllers\\Api\\V1\\AnswerController@show",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "PUT",
+    "uri": "api/v1/assignments/{assignment}/submissions/{submission}/answers/{answer}",
+    "name": "api.answers.update",
+    "action": "App\\Http\\Controllers\\Api\\V1\\AnswerController@update",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Spatie\\Permission\\Middleware\\RoleMiddleware:teacher|admin"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "POST",
+    "uri": "api/v1/auth/login",
+    "name": "api.auth.login",
+    "action": "App\\Http\\Controllers\\Api\\V1\\AuthController@login",
+    "middleware": [
+      "api",
+      "Illuminate\\Routing\\Middleware\\ThrottleRequests:6,1"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "POST",
+    "uri": "api/v1/auth/logout",
+    "name": "api.auth.logout",
+    "action": "App\\Http\\Controllers\\Api\\V1\\AuthController@logout",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/auth/me",
+    "name": "api.auth.me",
+    "action": "App\\Http\\Controllers\\Api\\V1\\AuthController@me",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "POST",
+    "uri": "api/v1/auth/register",
+    "name": "api.auth.register",
+    "action": "App\\Http\\Controllers\\Api\\V1\\AuthController@register",
+    "middleware": [
+      "api",
+      "Illuminate\\Routing\\Middleware\\ThrottleRequests:6,1"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/courses",
+    "name": "api.courses.index",
+    "action": "App\\Http\\Controllers\\Api\\V1\\CourseController@index",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "POST",
+    "uri": "api/v1/courses",
+    "name": "api.courses.store",
+    "action": "App\\Http\\Controllers\\Api\\V1\\CourseController@store",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/courses/{course}",
+    "name": "api.courses.show",
+    "action": "App\\Http\\Controllers\\Api\\V1\\CourseController@show",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "PUT",
+    "uri": "api/v1/courses/{course}",
+    "name": "api.courses.update",
+    "action": "App\\Http\\Controllers\\Api\\V1\\CourseController@update",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "DELETE",
+    "uri": "api/v1/courses/{course}",
+    "name": "api.courses.destroy",
+    "action": "App\\Http\\Controllers\\Api\\V1\\CourseController@destroy",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/courses/{course}/assignments",
+    "name": "api.assignments.index",
+    "action": "App\\Http\\Controllers\\Api\\V1\\AssignmentController@index",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "POST",
+    "uri": "api/v1/courses/{course}/assignments",
+    "name": "api.assignments.store",
+    "action": "App\\Http\\Controllers\\Api\\V1\\AssignmentController@store",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "POST",
+    "uri": "api/v1/courses/{course}/students",
+    "name": "api.enrollments.store",
+    "action": "App\\Http\\Controllers\\Api\\V1\\CourseEnrollmentController@store",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "DELETE",
+    "uri": "api/v1/courses/{course}/students/{user}",
+    "name": "api.enrollments.destroy",
+    "action": "App\\Http\\Controllers\\Api\\V1\\CourseEnrollmentController@destroy",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/courses/{course}/topics",
+    "name": "api.topics.index",
+    "action": "App\\Http\\Controllers\\Api\\V1\\TopicController@index",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "POST",
+    "uri": "api/v1/courses/{course}/topics",
+    "name": "api.topics.store",
+    "action": "App\\Http\\Controllers\\Api\\V1\\TopicController@store",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/notifications",
+    "name": "api.notifications.index",
+    "action": "App\\Http\\Controllers\\Api\\V1\\NotificationController@index",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/questions/{question}",
+    "name": "api.questions.show",
+    "action": "App\\Http\\Controllers\\Api\\V1\\QuestionController@show",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "PUT",
+    "uri": "api/v1/questions/{question}",
+    "name": "api.questions.update",
+    "action": "App\\Http\\Controllers\\Api\\V1\\QuestionController@update",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "DELETE",
+    "uri": "api/v1/questions/{question}",
+    "name": "api.questions.destroy",
+    "action": "App\\Http\\Controllers\\Api\\V1\\QuestionController@destroy",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/student/assignments",
+    "name": "api.student.assignments.index",
+    "action": "App\\Http\\Controllers\\Api\\V1\\AssignmentController@studentIndex",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Spatie\\Permission\\Middleware\\RoleMiddleware:student"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/student/courses",
+    "name": "api.student.courses.index",
+    "action": "App\\Http\\Controllers\\Api\\V1\\CourseController@studentIndex",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Spatie\\Permission\\Middleware\\RoleMiddleware:student"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/student/submissions",
+    "name": "api.student.submissions.index",
+    "action": "App\\Http\\Controllers\\Api\\V1\\SubmissionController@index",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Spatie\\Permission\\Middleware\\RoleMiddleware:student"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "PUT",
+    "uri": "api/v1/submissions/{submission}/answers",
+    "name": "api.submissions.answers.update",
+    "action": "App\\Http\\Controllers\\Api\\V1\\SubmissionController@updateAnswers",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Illuminate\\Routing\\Middleware\\ThrottleRequests:ai-grade",
+      "Spatie\\Permission\\Middleware\\RoleMiddleware:student"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "POST",
+    "uri": "api/v1/submissions/{submission}/release",
+    "name": "api.submissions.release",
+    "action": "App\\Http\\Controllers\\Api\\V1\\GradeReviewController@release",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Spatie\\Permission\\Middleware\\RoleMiddleware:teacher|admin"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/submissions/{submission}/results",
+    "name": "api.submissions.results",
+    "action": "App\\Http\\Controllers\\Api\\V1\\SubmissionController@results",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/submissions/{submission}/review",
+    "name": "api.submissions.review",
+    "action": "App\\Http\\Controllers\\Api\\V1\\GradeReviewController@show",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Spatie\\Permission\\Middleware\\RoleMiddleware:teacher|admin"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "POST",
+    "uri": "api/v1/submissions/{submission}/submit",
+    "name": "api.submissions.submit",
+    "action": "App\\Http\\Controllers\\Api\\V1\\SubmissionController@submit",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Spatie\\Permission\\Middleware\\RoleMiddleware:student"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/teacher/assignments",
+    "name": "api.teacher.assignments.index",
+    "action": "App\\Http\\Controllers\\Api\\V1\\AssignmentController@teacherIndex",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Spatie\\Permission\\Middleware\\RoleMiddleware:teacher|admin"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/teacher/courses",
+    "name": "api.teacher.courses.index",
+    "action": "App\\Http\\Controllers\\Api\\V1\\CourseController@teacherIndex",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Spatie\\Permission\\Middleware\\RoleMiddleware:teacher|admin"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/teacher/submissions",
+    "name": "api.teacher.submissions.index",
+    "action": "App\\Http\\Controllers\\Api\\V1\\GradeReviewController@teacherIndex",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Spatie\\Permission\\Middleware\\RoleMiddleware:teacher|admin"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/topics/{topic}",
+    "name": "api.topics.show",
+    "action": "App\\Http\\Controllers\\Api\\V1\\TopicController@show",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "PUT",
+    "uri": "api/v1/topics/{topic}",
+    "name": "api.topics.update",
+    "action": "App\\Http\\Controllers\\Api\\V1\\TopicController@update",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "DELETE",
+    "uri": "api/v1/topics/{topic}",
+    "name": "api.topics.destroy",
+    "action": "App\\Http\\Controllers\\Api\\V1\\TopicController@destroy",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/topics/{topic}/ai-questions/drafts",
+    "name": "api.ai-questions.drafts",
+    "action": "App\\Http\\Controllers\\Api\\V1\\AiDraftController@index",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "POST",
+    "uri": "api/v1/topics/{topic}/ai-questions/generate",
+    "name": "api.ai-questions.generate",
+    "action": "App\\Http\\Controllers\\Api\\V1\\AiQuestionGenerationController@store",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
+      "Illuminate\\Routing\\Middleware\\ThrottleRequests:ai-generate"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "POST",
+    "uri": "api/v1/topics/{topic}/curriculum",
+    "name": "api.curriculum.store",
+    "action": "App\\Http\\Controllers\\Api\\V1\\CurriculumUploadController@store",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "GET|HEAD",
+    "uri": "api/v1/topics/{topic}/questions",
+    "name": "api.questions.index",
+    "action": "App\\Http\\Controllers\\Api\\V1\\QuestionController@index",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  },
+  {
+    "domain": null,
+    "method": "POST",
+    "uri": "api/v1/topics/{topic}/questions",
+    "name": "api.questions.store",
+    "action": "App\\Http\\Controllers\\Api\\V1\\QuestionController@store",
+    "middleware": [
+      "api",
+      "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
+    ],
+    "path": null
+  }
+]
