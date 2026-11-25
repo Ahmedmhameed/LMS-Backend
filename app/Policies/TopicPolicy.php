@@ -30,6 +30,11 @@ class TopicPolicy
         return $user->hasRole('admin') || $user->id === $topic->course->teacher_id;
     }
 
+    public function importQuestions(User $user, Topic $topic): bool
+    {
+        return $user->hasRole('admin') || ($user->hasRole('teacher') && $user->id === $topic->course->teacher_id);
+    }
+
     public function uploadCurriculum(User $user, Topic $topic): bool
     {
         return $user->hasRole('admin') || $user->id === $topic->course->teacher_id;

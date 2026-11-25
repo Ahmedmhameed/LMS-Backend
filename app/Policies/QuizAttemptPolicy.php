@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Models\Question;
 use App\Models\QuizAttempt;
 use App\Models\User;
 
@@ -22,6 +23,12 @@ class QuizAttemptPolicy
     public function submit(User $user, QuizAttempt $attempt): bool
     {
         return $user->id === $attempt->student_id;
+    }
+
+    public function saveAnswer(User $user, QuizAttempt $attempt, Question $question): bool
+    {
+        return $this->update($user, $attempt)
+            && $attempt->quiz->questions()->whereKey($question->id)->exists();
     }
 
     public function grade(User $user, QuizAttempt $attempt): bool

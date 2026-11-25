@@ -26,12 +26,10 @@ class AppServiceProvider extends ServiceProvider
             $primary = Setting::get('ai.primary_model', config('ai.defaults.primary_model'));
             $fallback = Setting::get('ai.fallback_model', config('ai.defaults.fallback_model'));
             $provider = config("ai.models.$primary.provider", 'openai');
-            $apiKey = (string) config("services.{$provider}.api_key", '');
 
             return new AIGatewayService(
                 http: app(Factory::class),
                 provider: $provider,
-                apiKey: $apiKey,
                 primaryModel: $primary,
                 fallbackModel: $fallback,
                 timeout: (int) Setting::get('ai.timeout_ms', config('ai.defaults.timeout_ms')),

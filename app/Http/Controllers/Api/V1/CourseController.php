@@ -8,6 +8,7 @@ use App\Http\Controllers\FormRequests\UpdateCourseRequest;
 use App\Http\Resources\CourseResource;
 use App\Models\Course;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class CourseController extends Controller
 {
@@ -24,18 +25,18 @@ class CourseController extends Controller
             if ($search = $request->query('search')) {
                 $query->where(function ($q) use ($search) {
                     $q->where('name', 'like', "%{$search}%")
-                      ->orWhere('description', 'like', "%{$search}%");
+                        ->orWhere('description', 'like', "%{$search}%");
                 });
             }
 
             if ($teacherId = $request->query('teacher')) {
                 $query->where('teacher_id', $teacherId);
             }
-            
+
             if ($request->has('no_teacher')) {
                 $query->whereNull('teacher_id');
             }
-            
+
             if ($releaseMode = $request->query('release_mode')) {
                 $query->where('release_mode', $releaseMode);
             }
@@ -47,7 +48,7 @@ class CourseController extends Controller
             $sort = $request->query('sort', 'created_at');
             $dir = $request->query('dir', 'desc');
             $allowedSorts = ['name', 'status', 'created_at', 'students_count', 'assignments_count'];
-            
+
             if (in_array($sort, $allowedSorts)) {
                 $query->orderBy($sort, $dir === 'asc' ? 'asc' : 'desc');
             } else {
@@ -68,11 +69,11 @@ class CourseController extends Controller
             // Students: return all public courses for discovery
             $courses = Course::where('visibility', 'public')
                 ->select('courses.*')
-                ->addSelect(['user_enrollment_status' => \Illuminate\Support\Facades\DB::table('course_user')
+                ->addSelect(['user_enrollment_status' => DB::table('course_user')
                     ->select('status')
                     ->whereColumn('course_id', 'courses.id')
                     ->where('user_id', $user->id)
-                    ->limit(1)
+                    ->limit(1),
                 ])
                 ->withCount(['assignments', 'topics'])
                 ->with('teacher')
@@ -117,6 +118,7 @@ class CourseController extends Controller
 
         $validated = $request->validated();
         $teacherId = $validated['teacher_id'] ?? $request->user()->id;
+        $this->authorize('assignTeacher', [Course::class, (int) $teacherId]);
 
         $course = Course::create(array_merge($validated, ['teacher_id' => $teacherId]));
 
@@ -142,7 +144,12 @@ class CourseController extends Controller
     {
         $this->authorize('update', $course);
 
-        $course->update($request->validated());
+        $validated = $request->validated();
+        if (array_key_exists('teacher_id', $validated)) {
+            $this->authorize('assignTeacher', [Course::class, (int) $validated['teacher_id']]);
+        }
+
+        $course->update($validated);
 
         return new CourseResource($course);
     }

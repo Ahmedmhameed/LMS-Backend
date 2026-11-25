@@ -4,18 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Enums\ExtractionStatus;
 use App\Events\CurriculumUploaded;
+use App\Http\Controllers\FormRequests\CurriculumUploadRequest;
 use App\Models\Topic;
-use Illuminate\Http\Request;
 
 class CurriculumUploadController extends Controller
 {
-    public function store(Request $request, Topic $topic)
+    public function store(CurriculumUploadRequest $request, Topic $topic)
     {
         $this->authorize('uploadCurriculum', $topic);
-
-        $request->validate([
-            'curriculum_file' => 'required|file|mimes:pdf,txt,docx,doc|max:10240',
-        ]);
 
         $file = $request->file('curriculum_file');
         $storedPath = $file->store('curriculum', 'local');

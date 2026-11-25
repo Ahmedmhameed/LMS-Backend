@@ -9,6 +9,7 @@ use App\Services\Curriculum\CurriculumExtractionService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 class ExtractCurriculumText implements ShouldQueue
@@ -39,12 +40,14 @@ class ExtractCurriculumText implements ShouldQueue
                 'extraction_error' => null,
             ]);
         } catch (CurriculumExtractionException $e) {
+            Log::warning('Curriculum extraction failed.', ['topic_id' => $topic->id, 'exception' => $e]);
             $topic->update([
                 'curriculum_text' => null,
                 'extraction_status' => ExtractionStatus::Failed,
                 'extraction_error' => $e->getMessage(),
             ]);
         } catch (\Throwable $e) {
+            Log::warning('Curriculum extraction failed unexpectedly.', ['topic_id' => $topic->id, 'exception' => $e]);
             $topic->update([
                 'curriculum_text' => null,
                 'extraction_status' => ExtractionStatus::Failed,

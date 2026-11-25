@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\AssignmentSubmissionFile;
 use App\Models\Resource;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class FileStorageService
@@ -14,7 +16,6 @@ class FileStorageService
         'application/pdf',
         'application/vnd.ms-powerpoint',
         'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-        'application/msword',
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         'image/jpeg',
         'image/png',
@@ -26,6 +27,10 @@ class FileStorageService
     public function storeResourceFile(UploadedFile $file): array
     {
         $mime = $file->getMimeType();
+        if (strtolower($file->getClientOriginalExtension()) === 'doc' || $mime === 'application/msword') {
+            throw ValidationException::withMessages(['file' => 'Legacy .doc files are not supported. Upload a .docx file instead.']);
+        }
+
         if (! in_array($mime, self::ALLOWED_MIME_TYPES)) {
             throw new \InvalidArgumentException("Invalid file type: {$mime}. Only documents, images, and audio/video are allowed.");
         }
@@ -79,7 +84,7 @@ class FileStorageService
         ];
     }
 
-    public function streamSubmissionFile(\App\Models\AssignmentSubmissionFile $file): StreamedResponse
+    public function streamSubmissionFile(AssignmentSubmissionFile $file): StreamedResponse
     {
         if (! $file->path || ! Storage::disk('local')->exists($file->path)) {
             abort(404, 'Submission file not found.');

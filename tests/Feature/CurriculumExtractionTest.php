@@ -134,25 +134,21 @@ class CurriculumExtractionTest extends TestCase
         $this->assertNull($topic->extraction_error);
     }
 
-    public function test_corrupted_pdf_upload_shows_failed_status(): void
+    public function test_rejects_non_pdf_content_with_pdf_extension(): void
     {
         $teacher = $this->teacher();
         $course = Course::factory()->create(['teacher_id' => $teacher->id]);
         $topic = Topic::factory()->for($course)->create();
 
-        $file = UploadedFile::fake()->createWithContent('syllabus.pdf', 'This is not a real PDF file.');
+        $temp = UploadedFile::fake()->createWithContent('syllabus.pdf', 'This is not a real PDF file.');
+        $file = new UploadedFile($temp->getPathname(), 'syllabus.pdf', 'application/pdf', UPLOAD_ERR_OK, true);
 
         $this->actingAs($teacher, 'sanctum')
             ->postJson("/api/v1/topics/{$topic->id}/curriculum", [
                 'curriculum_file' => $file,
             ])
-            ->assertStatus(200)
-            ->assertJsonPath('data.extraction_status', 'pending');
-
-        $topic->refresh();
-        $this->assertEquals('failed', $topic->extraction_status->value);
-        $this->assertNull($topic->curriculum_text);
-        $this->assertNotNull($topic->extraction_error);
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('curriculum_file');
     }
 
     public function test_docx_upload_still_works_via_event_listener(): void
@@ -163,8 +159,13 @@ class CurriculumExtractionTest extends TestCase
         $course = Course::factory()->create(['teacher_id' => $teacher->id]);
         $topic = Topic::factory()->for($course)->create();
 
-        $docxContent = str_repeat('A', 1024); // 1KB placeholder, not a real DOCX but sufficient for this test
-        $file = UploadedFile::fake()->createWithContent('notes.docx', $docxContent);
+        $temp = UploadedFile::fake()->create('notes.docx');
+        $archive = new \ZipArchive;
+        $this->assertTrue($archive->open($temp->getPathname(), \ZipArchive::OVERWRITE));
+        $archive->addFromString('[Content_Types].xml', '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>');
+        $archive->addFromString('word/document.xml', '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>');
+        $archive->close();
+        $file = new UploadedFile($temp->getPathname(), 'notes.docx', null, UPLOAD_ERR_OK, true);
 
         $this->actingAs($teacher, 'sanctum')
             ->postJson("/api/v1/topics/{$topic->id}/curriculum", [

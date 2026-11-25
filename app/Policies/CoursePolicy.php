@@ -24,6 +24,12 @@ class CoursePolicy
         return $user->hasRole('teacher') || $user->hasRole('admin');
     }
 
+    public function assignTeacher(User $user, int $teacherId): bool
+    {
+        return ($user->hasRole('admin') && $user->id === $teacherId)
+            || User::role('teacher')->whereKey($teacherId)->exists();
+    }
+
     public function update(User $user, Course $course): bool
     {
         return $user->hasRole('admin') || $user->id === $course->teacher_id;
@@ -48,6 +54,15 @@ class CoursePolicy
     {
         return $user->hasRole('admin')
             || $course->students()->where('users.id', $user->id)->exists();
+    }
+
+    public function complete(User $user, Course $course, int $studentId): bool
+    {
+        $canActForStudent = $user->hasRole('admin')
+            || ($user->hasRole('teacher') && $user->id === $course->teacher_id)
+            || ($user->hasRole('student') && $user->id === $studentId);
+
+        return $canActForStudent && $course->students()->whereKey($studentId)->exists();
     }
 
     public function join(User $user, Course $course): bool

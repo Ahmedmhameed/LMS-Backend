@@ -15,7 +15,7 @@ class QuestionImportExportController extends Controller
 
     public function previewImport(Request $request, Topic $topic): JsonResponse
     {
-        $this->authorizeTopicTeacher($request, $topic);
+        $this->authorize('importQuestions', $topic);
 
         $validated = $request->validate([
             'file' => ['nullable', 'file', 'max:5120'], // Max 5MB
@@ -45,7 +45,7 @@ class QuestionImportExportController extends Controller
 
     public function import(Request $request, Topic $topic): JsonResponse
     {
-        $this->authorizeTopicTeacher($request, $topic);
+        $this->authorize('importQuestions', $topic);
 
         $validated = $request->validate([
             'questions' => ['required', 'array', 'min:1', 'max:100'],
@@ -71,25 +71,17 @@ class QuestionImportExportController extends Controller
 
     public function export(Request $request, Topic $topic): Response
     {
-        $this->authorizeTopicTeacher($request, $topic);
+        $this->authorize('importQuestions', $topic);
 
         $format = $request->query('format', 'json');
         $output = $this->importExportService->exportQuestions($topic, $format);
 
-        $filename = "topic-{$topic->id}-questions." . ($format === 'gift' ? 'txt' : 'json');
+        $filename = "topic-{$topic->id}-questions.".($format === 'gift' ? 'txt' : 'json');
         $contentType = $format === 'gift' ? 'text/plain' : 'application/json';
 
         return response($output, 200, [
             'Content-Type' => $contentType,
             'Content-Disposition' => "attachment; filename=\"{$filename}\"",
         ]);
-    }
-
-    protected function authorizeTopicTeacher(Request $request, Topic $topic): void
-    {
-        $user = $request->user();
-        if (! $user->hasRole('admin') && (! $user->hasRole('teacher') || $topic->course->teacher_id !== $user->id)) {
-            abort(403, 'Unauthorized to manage question bank for this course topic.');
-        }
     }
 }

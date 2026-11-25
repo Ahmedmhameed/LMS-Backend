@@ -14,10 +14,11 @@ use Tests\TestCase;
 uses(TestCase::class);
 
 beforeEach(function () {
+    config(['services.openai.api_key' => 'test-key']);
+
     $this->gateway = new AIGatewayService(
         http: app(Factory::class),
         provider: 'openai',
-        apiKey: 'test-key',
         primaryModel: 'gpt-4o',
         fallbackModel: 'gpt-4o-mini',
         timeout: 5000,

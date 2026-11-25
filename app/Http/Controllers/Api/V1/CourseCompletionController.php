@@ -48,13 +48,9 @@ class CourseCompletionController extends Controller
 
     public function complete(Request $request, Course $course)
     {
-        $user = $request->user();
-        $targetUserId = $request->input('student_id', $user->id);
+        $targetUserId = (int) $request->input('student_id', $request->user()->id);
 
-        if ($targetUserId != $user->id && ! $user->hasRole('admin') && $course->teacher_id !== $user->id) {
-            abort(403, 'Unauthorized to trigger course completion for another student.');
-        }
-
+        $this->authorize('complete', [$course, $targetUserId]);
         $targetUser = User::findOrFail($targetUserId);
 
         $completion = $this->completionService->completeCourse($course, $targetUser);

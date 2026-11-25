@@ -20,7 +20,6 @@ class AIGatewayService
     public function __construct(
         protected Factory $http,
         protected string $provider,
-        protected string $apiKey,
         protected string $primaryModel,
         protected string $fallbackModel,
         protected int $timeout,
@@ -47,9 +46,9 @@ class AIGatewayService
         // Timeout in constructor is in ms, convert to seconds for Guzzle HTTP client timeout
         $timeoutSeconds = max(1, (int) ceil($this->timeout / 1000));
 
-        $response = $this->requestWithFallback(fn (string $modelId) => $this->http->withToken($this->apiKey)
+        $response = $this->requestWithFallback(fn (string $modelId, string $provider, string $apiKey) => $this->http->withToken($apiKey)
             ->timeout($timeoutSeconds)
-            ->post($this->endpoint('chat/completions', $this->modelProvider($modelId)), [
+            ->post($this->endpoint('chat/completions', $provider), [
                 'model' => $modelId,
                 'messages' => [
                     ['role' => 'system', 'content' => 'You are an academic grading assistant. Respond ONLY with valid JSON.'],
@@ -84,9 +83,9 @@ class AIGatewayService
 
         $timeoutSeconds = max(1, (int) ceil($this->timeout / 1000));
 
-        $response = $this->requestWithFallback(fn (string $modelId) => $this->http->withToken($this->apiKey)
+        $response = $this->requestWithFallback(fn (string $modelId, string $provider, string $apiKey) => $this->http->withToken($apiKey)
             ->timeout($timeoutSeconds)
-            ->post($this->endpoint('chat/completions', $this->modelProvider($modelId)), [
+            ->post($this->endpoint('chat/completions', $provider), [
                 'model' => $modelId,
                 'messages' => [
                     ['role' => 'system', 'content' => 'You are a question generation assistant. Respond ONLY with valid JSON.'],
@@ -115,7 +114,8 @@ class AIGatewayService
         $start = microtime(true);
 
         try {
-            $response = $this->http->withToken($this->apiKey)
+            $apiKey = $this->providerKey($this->provider);
+            $response = $this->http->withToken($apiKey)
                 ->timeout(min(5, max(1, (int) ceil($this->timeout / 1000))))
                 ->get($this->endpoint('models', $this->provider));
 
@@ -151,13 +151,23 @@ class AIGatewayService
             ? [$this->primaryModel, $this->fallbackModel]
             : [$this->primaryModel];
 
-        for ($attempt = 0; $attempt < max(1, $this->maxRetries); $attempt++) {
-            $modelKey = $models[$attempt % count($models)];
-            $modelId = $this->modelId($modelKey);
+        $availableModels = [];
+        foreach ($models as $modelKey) {
+            $provider = $this->modelProvider($modelKey);
+            try {
+                $availableModels[] = [$this->modelId($modelKey), $provider, $this->providerKey($provider)];
+            } catch (RuntimeException) {
+                continue;
+            }
+        }
+
+        $this->lastModelId = null;
+        for ($attempt = 0; $availableModels !== [] && $attempt < max(1, $this->maxRetries); $attempt++) {
+            [$modelId, $provider, $apiKey] = $availableModels[$attempt % count($availableModels)];
             $this->lastModelId = $modelId;
 
             try {
-                $response = $buildRequest($modelId);
+                $response = $buildRequest($modelId, $provider, $apiKey);
                 $this->ensureSuccessful($response);
 
                 return $response;
@@ -225,6 +235,18 @@ class AIGatewayService
     private function modelProvider(string $key): string
     {
         return config("ai.models.$key.provider", $this->provider);
+    }
+
+    private function providerKey(string $provider): string
+    {
+        $key = (string) config("services.{$provider}.api_key", '');
+        if (trim($key) === '') {
+            Log::warning('Skipping AI provider without credentials.', ['provider' => $provider]);
+
+            throw new RuntimeException(self::UNAVAILABLE_MESSAGE);
+        }
+
+        return $key;
     }
 
     private function endpoint(string $path, string $provider): string

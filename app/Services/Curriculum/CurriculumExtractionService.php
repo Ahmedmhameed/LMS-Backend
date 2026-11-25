@@ -24,7 +24,11 @@ class CurriculumExtractionService
             return $this->extractFromPdf($file);
         }
 
-        if (in_array($extension, ['docx', 'doc'])) {
+        if ($extension === 'doc') {
+            throw new CurriculumExtractionException('Legacy .doc files are not supported.');
+        }
+
+        if ($extension === 'docx') {
             return $this->extractFromDocx($file);
         }
 
@@ -39,7 +43,7 @@ class CurriculumExtractionService
             $parser = new Parser;
             $pdf = $parser->parseFile($path);
         } catch (\Throwable $e) {
-            throw new CurriculumExtractionException('Unable to parse PDF: '.$e->getMessage(), previous: $e);
+            throw new CurriculumExtractionException('Unable to parse the curriculum PDF.', previous: $e);
         }
 
         $pages = $pdf->getPages();
@@ -80,6 +84,7 @@ class CurriculumExtractionService
                     $textElements = $xml->xpath('//w:t');
                     if (! empty($textElements)) {
                         $strings = array_map(fn ($el) => (string) $el, $textElements);
+
                         return trim(implode(' ', $strings));
                     }
 
