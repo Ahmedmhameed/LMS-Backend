@@ -3,6 +3,7 @@
 use App\Models\Assignment;
 use App\Models\AssignmentExtension;
 use App\Models\Course;
+use App\Models\Quiz;
 use App\Models\User;
 use App\Services\Calendar\CalendarService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -67,7 +68,7 @@ test('calendar service reflects both available_from and available_until quiz eve
     $startDate = now()->addDays(1)->startOfSecond();
     $dueDate = now()->addDays(3)->startOfSecond();
 
-    $quiz = \App\Models\Quiz::create([
+    $quiz = Quiz::create([
         'course_id' => $this->course->id,
         'teacher_id' => $this->teacher->id,
         'title' => 'Pop Quiz',
@@ -95,7 +96,7 @@ test('calendar service handles start-only, due-only, neither, and draft quiz eve
     $date = now()->addDays(2)->startOfSecond();
 
     // 1. Start only
-    $qStartOnly = \App\Models\Quiz::create([
+    $qStartOnly = Quiz::create([
         'course_id' => $this->course->id,
         'teacher_id' => $this->teacher->id,
         'title' => 'Start Only Quiz',
@@ -105,7 +106,7 @@ test('calendar service handles start-only, due-only, neither, and draft quiz eve
     ]);
 
     // 2. Due only
-    $qDueOnly = \App\Models\Quiz::create([
+    $qDueOnly = Quiz::create([
         'course_id' => $this->course->id,
         'teacher_id' => $this->teacher->id,
         'title' => 'Due Only Quiz',
@@ -115,7 +116,7 @@ test('calendar service handles start-only, due-only, neither, and draft quiz eve
     ]);
 
     // 3. Draft quiz
-    $qDraft = \App\Models\Quiz::create([
+    $qDraft = Quiz::create([
         'course_id' => $this->course->id,
         'teacher_id' => $this->teacher->id,
         'title' => 'Draft Quiz',
@@ -142,7 +143,7 @@ test('calendar service enforces course authorization filtering when course_id fi
         'teacher_id' => $this->teacher->id,
     ]);
 
-    $quiz = \App\Models\Quiz::create([
+    $quiz = Quiz::create([
         'course_id' => $unauthorizedCourse->id,
         'teacher_id' => $this->teacher->id,
         'title' => 'Unenrolled Student Quiz',
@@ -152,7 +153,9 @@ test('calendar service enforces course authorization filtering when course_id fi
 
     $calendarService = app(CalendarService::class);
 
-    // Student is NOT enrolled in $unauthorizedCourse
+    $teacherEvents = $calendarService->getEventsForUser($this->teacher, courseId: $unauthorizedCourse->id);
+    expect($teacherEvents->pluck('id')->all())->toBe(["quiz-due-{$quiz->id}"]);
+
     $events = $calendarService->getEventsForUser($this->student, courseId: $unauthorizedCourse->id);
-    expect($events)->isEmpty();
+    expect($events)->toBeEmpty();
 });

@@ -90,6 +90,7 @@ class CourseController extends Controller
         $this->authorize('viewAny', Course::class);
 
         $courses = $user->enrolledCourses()
+            ->withPivot('status')
             ->withCount(['assignments', 'topics'])
             ->with('teacher')
             ->latest()
