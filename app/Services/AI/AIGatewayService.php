@@ -9,9 +9,14 @@ use App\Services\DTOs\AIGradingResult;
 use App\Services\DTOs\GenerationOptions;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Log;
+use RuntimeException;
+use Throwable;
 
 class AIGatewayService
 {
+    private const UNAVAILABLE_MESSAGE = 'The AI service is temporarily unavailable.';
+
     public function __construct(
         protected Factory $http,
         protected string $provider,
@@ -55,16 +60,21 @@ class AIGatewayService
                 'max_tokens' => $this->tokenLimit,
             ]));
 
-        $data = $response->json();
+        $content = $this->completionContent($response);
+        $score = $content['score'] ?? null;
+
+        if (! is_numeric($score) || ! is_finite((float) $score)) {
+            $this->invalidCompletion('Missing or invalid grading score.');
+        }
 
         return AIGradingResult::fromArray([
-            'score' => (float) ($data['choices'][0]['message']['content']['score'] ?? 0),
-            'feedback' => (string) ($data['choices'][0]['message']['content']['feedback'] ?? ''),
-            'confidence' => (float) ($data['choices'][0]['message']['content']['confidence'] ?? 0.5),
-            'matched_criteria' => $data['choices'][0]['message']['content']['matched_criteria'] ?? null,
+            'score' => (float) $score,
+            'feedback' => is_string($content['feedback'] ?? null) ? $content['feedback'] : '',
+            'confidence' => is_numeric($content['confidence'] ?? null) ? (float) $content['confidence'] : 0.5,
+            'matched_criteria' => $content['matched_criteria'] ?? null,
             'prompt' => $prompt,
-            'raw_response' => $data,
-            'usage' => $this->normalizeUsage($data['usage'] ?? []),
+            'raw_response' => $response->json(),
+            'usage' => $this->normalizeUsage($response->json('usage')),
         ], (float) $question->points);
     }
 
@@ -87,9 +97,13 @@ class AIGatewayService
                 'max_tokens' => $this->tokenLimit,
             ]));
 
-        $data = $response->json();
+        $questions = $this->completionContent($response)['questions'] ?? null;
 
-        return $data['choices'][0]['message']['content']['questions'] ?? [];
+        if (! is_array($questions) || ! array_is_list($questions) || array_filter($questions, 'is_array') !== $questions) {
+            $this->invalidCompletion('Missing or invalid questions list.');
+        }
+
+        return $questions;
     }
 
     /**
@@ -101,9 +115,11 @@ class AIGatewayService
         $start = microtime(true);
 
         try {
-            $this->http->withToken($this->apiKey)
-                ->timeout(min($this->timeout, 5000))
+            $response = $this->http->withToken($this->apiKey)
+                ->timeout(min(5, max(1, (int) ceil($this->timeout / 1000))))
                 ->get($this->endpoint('models', $this->provider));
+
+            $this->ensureSuccessful($response);
 
             return [
                 'healthy' => true,
@@ -111,11 +127,16 @@ class AIGatewayService
                 'error' => null,
                 'checked_at' => now(),
             ];
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
+            Log::warning('AI provider health check failed.', [
+                'provider' => $this->provider,
+                'exception' => $e,
+            ]);
+
             return [
                 'healthy' => false,
                 'latency_ms' => (int) ((microtime(true) - $start) * 1000),
-                'error' => $e->getMessage(),
+                'error' => self::UNAVAILABLE_MESSAGE,
                 'checked_at' => now(),
             ];
         }
@@ -126,28 +147,70 @@ class AIGatewayService
      */
     private function requestWithFallback(callable $buildRequest): Response
     {
-        $models = array_values(array_unique(array_filter([$this->primaryModel, $this->fallbackModel])));
-        $attempt = 0;
-        $lastException = null;
+        $models = $this->fallbackModel !== '' && $this->fallbackModel !== $this->primaryModel
+            ? [$this->primaryModel, $this->fallbackModel]
+            : [$this->primaryModel];
 
-        while ($attempt < $this->maxRetries) {
-            $modelKey = $models[$attempt % count($models)] ?? $this->primaryModel;
+        for ($attempt = 0; $attempt < max(1, $this->maxRetries); $attempt++) {
+            $modelKey = $models[$attempt % count($models)];
             $modelId = $this->modelId($modelKey);
             $this->lastModelId = $modelId;
 
             try {
-                return $buildRequest($modelId);
-            } catch (\Throwable $e) {
-                $lastException = $e;
-                $attempt++;
+                $response = $buildRequest($modelId);
+                $this->ensureSuccessful($response);
+
+                return $response;
+            } catch (Throwable $e) {
+                Log::warning('AI provider request failed.', [
+                    'model' => $modelId,
+                    'attempt' => $attempt + 1,
+                    'exception' => $e,
+                ]);
             }
         }
 
-        throw $lastException;
+        throw new RuntimeException(self::UNAVAILABLE_MESSAGE);
     }
 
-    private function normalizeUsage(array $usage): array
+    private function ensureSuccessful(Response $response): void
     {
+        $response->throw();
+
+        if (! $response->successful()) {
+            throw new RuntimeException('Unexpected AI provider HTTP status: '.$response->status());
+        }
+    }
+
+    private function completionContent(Response $response): array
+    {
+        $content = $response->json('choices.0.message.content');
+
+        if (is_string($content)) {
+            $content = json_decode($content, true);
+        }
+
+        if (! is_array($content) || array_is_list($content)) {
+            $this->invalidCompletion('Expected a JSON object in message.content.');
+        }
+
+        return $content;
+    }
+
+    private function invalidCompletion(string $reason): never
+    {
+        Log::warning('AI provider returned an invalid completion.', [
+            'model' => $this->lastModelId,
+            'reason' => $reason,
+        ]);
+
+        throw new RuntimeException(self::UNAVAILABLE_MESSAGE);
+    }
+
+    private function normalizeUsage(mixed $usage): array
+    {
+        $usage = is_array($usage) ? $usage : [];
+
         return [
             'input_tokens' => (int) ($usage['prompt_tokens'] ?? $usage['input_tokens'] ?? 0),
             'output_tokens' => (int) ($usage['completion_tokens'] ?? $usage['output_tokens'] ?? 0),

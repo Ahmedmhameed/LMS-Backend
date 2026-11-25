@@ -11,6 +11,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class GenerateQuestionsJob implements ShouldQueue
@@ -52,9 +53,14 @@ class GenerateQuestionsJob implements ShouldQueue
 
     public function failed(\Throwable $exception): void
     {
+        Log::error('AI question generation job failed.', [
+            'topic_id' => $this->topic->id,
+            'exception' => $exception,
+        ]);
+
         $this->topic->update([
             'extraction_status' => ExtractionStatus::Failed,
-            'extraction_error' => 'AI Question Generation failed: '.$exception->getMessage(),
+            'extraction_error' => 'AI question generation failed. Please try again later.',
         ]);
     }
 }

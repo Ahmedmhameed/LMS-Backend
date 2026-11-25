@@ -11,6 +11,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Log;
 
 class GradeAnswerJob implements ShouldQueue
 {
@@ -55,9 +56,14 @@ class GradeAnswerJob implements ShouldQueue
 
     public function failed(\Throwable $exception): void
     {
+        Log::error('AI answer grading job failed.', [
+            'answer_id' => $this->answer->id,
+            'exception' => $exception,
+        ]);
+
         $this->answer->update([
             'ai_score' => 0,
-            'ai_feedback' => 'AI evaluation failed: '.$exception->getMessage(),
+            'ai_feedback' => 'AI evaluation failed. Please contact your teacher.',
             'graded_by' => GradedBy::Teacher->value,
         ]);
     }
