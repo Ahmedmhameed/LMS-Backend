@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AdminAnalyticsResource;
+use App\Services\Admin\Exports\AnalyticsCsvExport;
 use App\Services\AnalyticsService;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AnalyticsController extends Controller
 {
@@ -21,5 +23,12 @@ class AnalyticsController extends Controller
             ->additional([
                 'courses' => $payload['courses'],
             ]);
+    }
+
+    public function export(Request $request, AnalyticsCsvExport $export): StreamedResponse
+    {
+        $this->authorize('admin');
+
+        return $export->export($request->query());
     }
 }

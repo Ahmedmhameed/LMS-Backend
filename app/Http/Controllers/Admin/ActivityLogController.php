@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\ActivityLogService;
+use App\Services\Admin\Exports\ActivityLogCsvExport;
 use Illuminate\Http\Request;
 use Spatie\Activitylog\Models\Activity;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -40,34 +41,11 @@ class ActivityLogController extends Controller
         ));
     }
 
-    public function export(Request $request): StreamedResponse
+    public function export(Request $request, ActivityLogCsvExport $export): StreamedResponse
     {
         $this->authorize('admin');
 
-        $logs = $this->activityLogService->query($request->query(), perPage: 100000);
-
-        $fileName = 'activity-log-'.now()->format('Y-m-d').'.csv';
-
-        return response()->streamDownload(function () use ($logs) {
-            $handle = fopen('php://output', 'w');
-
-            fputcsv($handle, ['Timestamp', 'Actor', 'Action', 'Category', 'Target', 'Properties']);
-
-            foreach ($logs as $log) {
-                fputcsv($handle, [
-                    $log->created_at->format('Y-m-d H:i:s'),
-                    $log->causer?->name ?? 'System',
-                    $log->description,
-                    $log->log_name,
-                    $log->subject_id ? class_basename($log->subject_type).' #'.$log->subject_id : '',
-                    json_encode($log->properties?->all() ?? []),
-                ]);
-            }
-
-            fclose($handle);
-        }, $fileName, [
-            'Content-Type' => 'text/csv',
-        ]);
+        return $export->export($request->query());
     }
 
     private function countByCategory(Request $request, string $category): int

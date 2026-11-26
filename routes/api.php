@@ -1,8 +1,5 @@
 <?php
 
-use App\Http\Controllers\Admin\ActivityLogController as AdminActivityLogExportController;
-use App\Http\Controllers\Admin\AnalyticsController as AdminAnalyticsExportController;
-use App\Http\Controllers\Admin\UserController as AdminUserExportController;
 use App\Http\Controllers\Api\V1\ActivityCompletionController as ActivityCompletionApiController;
 use App\Http\Controllers\Api\V1\Admin\ActivityLogController as AdminActivityLogApiController;
 use App\Http\Controllers\Api\V1\Admin\AiSettingsController as AdminAiSettingsApiController;
@@ -441,7 +438,7 @@ Route::prefix('v1')->group(function () {
             Route::get('users', [AdminUserApiController::class, 'index'])
                 ->name('api.admin.users.index');
 
-            Route::get('users/export', [AdminUserExportController::class, 'export'])
+            Route::get('users/export', [AdminUserApiController::class, 'export'])
                 ->name('api.admin.users.export');
 
             Route::get('users/{user}', [AdminUserApiController::class, 'show'])
@@ -459,13 +456,13 @@ Route::prefix('v1')->group(function () {
             Route::put('ai-settings', [AdminAiSettingsApiController::class, 'update'])
                 ->name('api.admin.ai-settings.update');
 
-            Route::get('analytics/export', [AdminAnalyticsExportController::class, 'export'])
+            Route::get('analytics/export', [AdminAnalyticsApiController::class, 'export'])
                 ->name('api.admin.analytics.export');
 
             Route::get('analytics', [AdminAnalyticsApiController::class, 'index'])
                 ->name('api.admin.analytics.index');
 
-            Route::get('activity-log/export', [AdminActivityLogExportController::class, 'export'])
+            Route::get('activity-log/export', [AdminActivityLogApiController::class, 'export'])
                 ->name('api.admin.activity-log.export');
 
             Route::get('activity-log', [AdminActivityLogApiController::class, 'index'])

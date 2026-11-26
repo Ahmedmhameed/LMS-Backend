@@ -50,6 +50,33 @@ class User extends Authenticatable
             ->orWhereRaw("LOWER(email) LIKE ? ESCAPE '!'", [$pattern]));
     }
 
+    /**
+     * @param  Builder<User>  $query
+     * @param  array<string, mixed>  $filters
+     */
+    #[Scope]
+    protected function filterAdminDirectory(Builder $query, array $filters): void
+    {
+        $role = $filters['role'] ?? null;
+        if (in_array($role, ['admin', 'teacher', 'student'], true)) {
+            $query->whereHas('roles', fn ($q) => $q->where('name', $role));
+        }
+
+        if (($filters['status'] ?? null) === 'verified') {
+            $query->whereNotNull('email_verified_at');
+        } elseif (($filters['status'] ?? null) === 'unverified') {
+            $query->whereNull('email_verified_at');
+        }
+
+        if ($from = $filters['from'] ?? null) {
+            $query->whereDate('created_at', '>=', $from);
+        }
+
+        if ($to = $filters['to'] ?? null) {
+            $query->whereDate('created_at', '<=', $to);
+        }
+    }
+
     /** @return HasMany<Course, $this> */
     public function courses(): HasMany
     {

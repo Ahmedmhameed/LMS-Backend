@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Builder;
+use App\Services\Admin\Exports\UsersCsvExport;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -13,41 +13,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class UserController extends Controller
 {
-    /**
-     * Apply the role / status / date-range filters shared by index() and
-     * export() so both read from the same filtered result set.
-     */
-    private function filteredUsers(Request $request): Builder
-    {
-        $query = User::query()->with('roles');
-
-        if (in_array($request->query('role'), ['admin', 'teacher', 'student'], true)) {
-            $role = $request->query('role');
-            $query->whereHas('roles', fn ($q) => $q->where('name', $role));
-        }
-
-        if ($request->query('status') === 'verified') {
-            $query->whereNotNull('email_verified_at');
-        } elseif ($request->query('status') === 'unverified') {
-            $query->whereNull('email_verified_at');
-        }
-
-        if ($request->query('from')) {
-            $query->whereDate('created_at', '>=', $request->query('from'));
-        }
-
-        if ($request->query('to')) {
-            $query->whereDate('created_at', '<=', $request->query('to'));
-        }
-
-        return $query;
-    }
-
     public function index(Request $request): View
     {
         $this->authorize('viewAny', User::class);
 
-        $users = $this->filteredUsers($request)
+        $users = User::filterAdminDirectory($request->query())
+            ->with('roles')
             ->latest()
             ->paginate(15)
             ->withQueryString();
@@ -70,39 +41,13 @@ class UserController extends Controller
         ));
     }
 
-    public function export(Request $request): StreamedResponse
+    public function export(Request $request, UsersCsvExport $export): StreamedResponse
     {
         $this->authorize('viewAny', User::class);
 
         $search = $request->validate(['search' => ['nullable', 'string', 'max:100']])['search'] ?? null;
 
-        $users = $this->filteredUsers($request)
-            ->matchingNameOrEmail($search)
-            ->with('roles')
-            ->orderBy('name')
-            ->get();
-
-        $fileName = 'users-'.now()->format('Y-m-d').'.csv';
-
-        return response()->streamDownload(function () use ($users) {
-            $handle = fopen('php://output', 'w');
-
-            fputcsv($handle, ['Name', 'Email', 'Roles', 'Status', 'Joined']);
-
-            foreach ($users as $user) {
-                fputcsv($handle, [
-                    $user->name,
-                    $user->email,
-                    $user->roles->pluck('name')->implode(', '),
-                    $user->email_verified_at ? 'Verified' : 'Unverified',
-                    $user->created_at->format('Y-m-d'),
-                ]);
-            }
-
-            fclose($handle);
-        }, $fileName, [
-            'Content-Type' => 'text/csv',
-        ]);
+        return $export->export($request->query(), $search);
     }
 
     private function monthlyGrowth(): array
