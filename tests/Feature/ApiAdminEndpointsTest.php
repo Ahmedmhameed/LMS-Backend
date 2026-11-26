@@ -73,6 +73,59 @@ class ApiAdminEndpointsTest extends TestCase
         }
     }
 
+    public function test_non_admins_cannot_download_admin_exports(): void
+    {
+        foreach (['users', 'activity-log', 'analytics'] as $resource) {
+            $this->getJson("/api/v1/admin/{$resource}/export")->assertUnauthorized();
+        }
+
+        foreach ([$this->teacher(), User::factory()->create()->syncRoles('student')] as $user) {
+            $this->actingAs($user, 'sanctum');
+
+            foreach (['users', 'activity-log', 'analytics'] as $resource) {
+                $this->getJson("/api/v1/admin/{$resource}/export")->assertForbidden();
+            }
+        }
+    }
+
+    public function test_admin_exports_keep_csv_columns_and_filters(): void
+    {
+        $admin = $this->admin();
+        User::factory()->create(['name' => 'Included Student', 'created_at' => '2026-01-10'])->syncRoles('student');
+        User::factory()->unverified()->create(['name' => 'Excluded Student', 'created_at' => '2026-01-10'])->syncRoles('student');
+        User::factory()->create(['name' => 'Excluded Date', 'created_at' => '2026-01-12'])->syncRoles('student');
+        User::factory()->create(['name' => 'Excluded Role', 'created_at' => '2026-01-10'])->syncRoles('teacher');
+        activity('SECURITY')->log('included login');
+        activity('CONTENT')->log('excluded login category');
+        activity('SECURITY')->log('excluded action');
+        $course = Course::factory()->create();
+
+        $cases = [
+            ['users', 'role=student&status=verified&from=2026-01-10&to=2026-01-10', 'Name,Email,Roles,Status,Joined', ['Included Student']],
+            ['activity-log', 'range=7d&category=SECURITY&action=login', 'Timestamp,Actor,Action,Category,Target,Properties', ['included login']],
+            ['analytics', "range=custom&from=2026-01-10&to=2026-01-11&course={$course->id}", 'Metric,Value', ['2026-01-10 to 2026-01-11', "Course,{$course->id}\n", '"AI Calls by Day",Count', '"Override Rate by Course",AI-Graded,"Rate %"']],
+        ];
+
+        foreach ($cases as [$resource, $query, $header, $included]) {
+            $file = $resource.'-'.now()->toDateString().'.csv';
+            $csv = $this->actingAs($admin, 'sanctum')
+                ->get("/api/v1/admin/{$resource}/export?{$query}")
+                ->assertOk()->assertHeader('Content-Type', 'text/csv; charset=utf-8')->assertDownload($file)
+                ->streamedContent();
+
+            $this->assertStringStartsWith($header."\n", $csv);
+            $this->assertStringNotContainsString('excluded', strtolower($csv));
+
+            foreach ($included as $value) {
+                $this->assertStringContainsString($value, $csv);
+            }
+
+            $legacyCsv = $this->actingAs($admin, 'web')
+                ->get("/admin/{$resource}/export?{$query}")->assertOk()->streamedContent();
+            $this->assertSame($legacyCsv, $csv);
+        }
+    }
+
     public function test_admin_can_list_users_filtered_by_role_and_status(): void
     {
         $this->teacher();
