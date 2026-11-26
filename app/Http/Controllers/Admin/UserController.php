@@ -74,7 +74,10 @@ class UserController extends Controller
     {
         $this->authorize('viewAny', User::class);
 
+        $search = $request->validate(['search' => ['nullable', 'string', 'max:100']])['search'] ?? null;
+
         $users = $this->filteredUsers($request)
+            ->matchingNameOrEmail($search)
             ->with('roles')
             ->orderBy('name')
             ->get();
