@@ -31,8 +31,8 @@ class AnalyticsCsvExport
             fputcsv($handle, ['Metric', 'Value']);
             fputcsv($handle, ['Range', ($payload['range']['from'] ?? 'all').' to '.($payload['range']['to'] ?? 'now')]);
             fputcsv($handle, ['Course', $payload['range']['course_id'] ?: 'All Courses']);
-            fputcsv($handle, ['Total Users (in range)', User::count()]);
-            fputcsv($handle, ['Total Courses (in range)', Course::count()]);
+            fputcsv($handle, ['Total Users', User::count()]);
+            fputcsv($handle, ['Total Courses', Course::count()]);
             fputcsv($handle, ['AI-Graded Answers', $override['ai_graded']]);
             fputcsv($handle, ['Teacher Override Rate (%)', $override['rate']]);
             fputcsv($handle, []);

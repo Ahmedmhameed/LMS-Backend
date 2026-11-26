@@ -51,9 +51,15 @@ class ActivityLogService
             ->when($category, fn ($q) => $q->where('log_name', $category))
             ->when($action, fn ($q) => $q->where('description', 'LIKE', "%{$action}%"))
             ->when($actor, function ($q) use ($actor) {
-                $q->where(function ($q) use ($actor) {
-                    $q->whereHasMorph('causer', [User::class => fn ($q) => $q->where('name', 'LIKE', "%{$actor}%")])
-                        ->orWhereNull('causer_id');
+                $q->whereHasMorph('causer', User::class, function ($users) use ($actor) {
+                    $users->where(function ($matches) use ($actor) {
+                        $matches->where('name', 'LIKE', "%{$actor}%")
+                            ->orWhere('email', 'LIKE', "%{$actor}%");
+
+                        if (ctype_digit((string) $actor)) {
+                            $matches->orWhere($matches->getModel()->getQualifiedKeyName(), $actor);
+                        }
+                    });
                 });
             })
             ->when($target, function ($q) use ($target) {

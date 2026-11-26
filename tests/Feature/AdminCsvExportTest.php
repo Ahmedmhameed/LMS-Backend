@@ -33,26 +33,33 @@ test('users export preserves the CSV bytes and directory filters', function () {
 
 test('activity log export preserves CSV fields and filters', function () {
     $this->travelTo(now()->setDate(2026, 1, 10)->setTime(12, 0));
-    $actor = User::factory()->create(['name' => 'Admin User']);
+    $actor = User::factory()->create(['name' => 'Admin User', 'email' => 'operator@example.test']);
     $course = Course::factory()->create();
     activity('SECURITY')->causedBy($actor)->performedOn($course)->log('Test event');
     activity('CONTENT')->causedBy($actor)->performedOn($course)->log('Test event');
     activity('SECURITY')->causedBy($actor)->performedOn($course)->log('Other action');
 
-    $response = TestResponse::fromBaseResponse(app(ActivityLogCsvExport::class)->export([
-        'range' => 'custom', 'from' => '2026-01-10', 'to' => '2026-01-10',
-        'category' => 'SECURITY', 'action' => 'Test', 'target' => (string) $course->id,
-    ]));
+    $other = User::factory()->create(['name' => 'Other User', 'email' => 'other@example.test']);
+    activity('SECURITY')->causedBy($other)->performedOn($course)->log('Test event');
+    activity('SECURITY')->performedOn($course)->log('Test event');
 
-    $response->assertHeader('Content-Type', 'text/csv')->assertDownload('activity-log-2026-01-10.csv');
-    expect($response->streamedContent())
-        ->toBe("Timestamp,Actor,Action,Category,Target,Properties\n\"2026-01-10 12:00:00\",\"Admin User\",\"Test event\",SECURITY,\"Course #{$course->id}\",[]\n");
+    foreach (['Admin', 'operator@example.test', (string) $actor->id] as $search) {
+        $response = TestResponse::fromBaseResponse(app(ActivityLogCsvExport::class)->export([
+            'range' => 'custom', 'from' => '2026-01-10', 'to' => '2026-01-10',
+            'category' => 'SECURITY', 'action' => 'Test', 'actor' => $search, 'target' => (string) $course->id,
+        ]));
+
+        $response->assertHeader('Content-Type', 'text/csv')->assertDownload('activity-log-2026-01-10.csv');
+        expect($response->streamedContent())
+            ->toBe("Timestamp,Actor,Action,Category,Target,Properties\n\"2026-01-10 12:00:00\",\"Admin User\",\"Test event\",SECURITY,\"Course #{$course->id}\",[]\n");
+    }
 });
 
 test('analytics export preserves section order and the selected period and course', function () {
     $this->travelTo(now()->setDate(2026, 1, 10));
+    User::factory()->create(['created_at' => '2026-01-09']);
     $course = Course::factory()->create(['name' => 'Selected Course']);
-    Course::factory()->create(['name' => 'Other Course']);
+    Course::factory()->create(['name' => 'Other Course', 'created_at' => '2026-01-09']);
 
     $response = TestResponse::fromBaseResponse(app(AnalyticsCsvExport::class)->export([
         'range' => 'custom', 'from' => '2026-01-10', 'to' => '2026-01-10', 'course' => $course->id,
@@ -63,8 +70,8 @@ test('analytics export preserves section order and the selected period and cours
         'Metric,Value',
         'Range,"2026-01-10 to 2026-01-10"',
         'Course,'.$course->id,
-        '"Total Users (in range)",'.User::count(),
-        '"Total Courses (in range)",2',
+        '"Total Users",3',
+        '"Total Courses",2',
         '"AI-Graded Answers",0',
         '"Teacher Override Rate (%)",0',
         '',
