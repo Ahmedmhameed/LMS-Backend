@@ -29,6 +29,7 @@ use App\Http\Controllers\Api\V1\GradebookController as GradebookApiController;
 use App\Http\Controllers\Api\V1\GradeReviewController as GradeReviewApiController;
 use App\Http\Controllers\Api\V1\ModuleController as ModuleApiController;
 use App\Http\Controllers\Api\V1\NotificationController as NotificationApiController;
+use App\Http\Controllers\Api\V1\PasswordRecoveryController;
 use App\Http\Controllers\Api\V1\QuestionController as QuestionApiController;
 use App\Http\Controllers\Api\V1\QuizAttemptController as QuizAttemptApiController;
 use App\Http\Controllers\Api\V1\QuizAttemptAnswerController as QuizAttemptAnswerApiController;
@@ -61,6 +62,14 @@ Route::prefix('v1')->group(function () {
     Route::post('auth/register', [AuthApiController::class, 'register'])
         ->middleware('throttle:6,1')
         ->name('api.auth.register');
+
+    Route::post('auth/forgot-password', [PasswordRecoveryController::class, 'sendLink'])
+        ->middleware('throttle:5,1,forgot-password:')
+        ->name('api.auth.forgot-password');
+
+    Route::post('auth/reset-password', [PasswordRecoveryController::class, 'reset'])
+        ->middleware('throttle:5,1,reset-password:')
+        ->name('api.auth.reset-password');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('auth/logout', [AuthApiController::class, 'logout'])
