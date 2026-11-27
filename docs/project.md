@@ -348,7 +348,7 @@ Roles and permissions are managed via **spatie/laravel-permission**. Granular ab
 2. `cp .env.example .env && php artisan key:generate`
 3. Configure database and AI provider keys in `.env`.
 4. `php artisan migrate --seed`
-5. `npm install && npm run build`
+5. Start the separate LMS Front application.
 6. `php artisan serve`
 
 Queue worker (production):
