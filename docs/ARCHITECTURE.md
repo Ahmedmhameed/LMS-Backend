@@ -2,6 +2,9 @@
 
 This document defines the official conventions, canonical architecture, and historical refactoring journey for the LMS Laravel backend (API v1).
 
+The server-rendered web interface was removed. Laravel serves the v1 API and redirects the root to the React application at `FRONTEND_URL`. The canonical data migration commands, handlers and models were retired. The local tag `pre-canonical-migration-removal` identifies the last revision containing them. Database migrations are retained.
+
+
 It serves as the authoritative, repository-grounded documentation of the backend's current state, designed to allow new senior developers to immediately understand the project's design philosophy, security boundaries, and code organization.
 
 ---
