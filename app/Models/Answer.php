@@ -7,8 +7,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-use Illuminate\Database\Eloquent\Relations\HasOne;
-
 class Answer extends Model
 {
     use HasFactory;
@@ -56,15 +54,5 @@ class Answer extends Model
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
-    }
-
-    public function attempt(): BelongsTo
-    {
-        return $this->belongsTo(Attempt::class);
-    }
-
-    public function aiEvaluation(): HasOne
-    {
-        return $this->hasOne(AIEvaluation::class);
     }
 }
