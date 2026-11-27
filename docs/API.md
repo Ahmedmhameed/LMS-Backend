@@ -43,6 +43,8 @@ This document is the definitive API specification for the `LMS Backend` Laravel 
 - **Authentication Mechanism**: Bearer Token Authentication (Laravel Sanctum plain-text API tokens).
 - **Date/Time Standard**: ISO 8601 UTC strings (e.g., `2026-09-08T14:30:00.000000Z` or `2026-09-08T14:30:00+00:00`).
 
+Browser requests use bearer tokens. Set `FRONTEND_URL` to the SPA origin or set `CORS_ALLOWED_ORIGINS` to an explicit comma-separated list of allowed origins. Only matching origins receive a cross-origin response header.
+
 ### Common Required Headers
 
 #### Standard Request Header
