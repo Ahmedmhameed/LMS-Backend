@@ -147,10 +147,6 @@ class ApiAdminEndpointsTest extends TestCase
             foreach ($included as $value) {
                 $this->assertStringContainsString($value, $csv);
             }
-
-            $legacyCsv = $this->actingAs($admin, 'web')
-                ->get("/admin/{$resource}/export?{$query}")->assertOk()->streamedContent();
-            $this->assertSame($legacyCsv, $csv);
         }
     }
 

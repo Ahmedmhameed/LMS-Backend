@@ -135,18 +135,18 @@ it('uses a different credential for the fallback provider or skips it when uncon
     }
 })->with([true, false]);
 
-it('rejects legacy curriculum documents on the API and web routes', function (string $prefix) {
-    $url = "{$prefix}/topics/{$this->topic->id}/curriculum";
+it('rejects legacy curriculum documents on the API', function () {
+    $url = "/api/v1/topics/{$this->topic->id}/curriculum";
     $file = UploadedFile::fake()->createWithContent('legacy.DOC', 'Legacy document');
 
-    $this->actingAs($this->otherTeacher, $prefix === '' ? 'web' : 'sanctum')
+    $this->actingAs($this->otherTeacher, 'sanctum')
         ->postJson($url, ['curriculum_file' => $file])
         ->assertForbidden();
-    $this->actingAs($this->teacher, $prefix === '' ? 'web' : 'sanctum')
+    $this->actingAs($this->teacher, 'sanctum')
         ->postJson($url, ['curriculum_file' => $file])
         ->assertUnprocessable()
         ->assertJsonPath('errors.curriculum_file.0', 'Legacy .doc files are not supported. Upload a .docx, .pdf, or .txt file.');
-})->with(['/api/v1', '']);
+});
 
 it('rejects legacy and mismatched assignment uploads by inspecting content', function (string $name, string $message) {
     $assignment = Assignment::factory()->for($this->course)->forTeacher($this->teacher)->published()

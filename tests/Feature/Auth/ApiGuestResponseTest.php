@@ -22,6 +22,6 @@ test('protected API routes return JSON 401 without an accept header or a web log
         ->assertHeaderMissing('Location');
 })->with(['/api/v1/auth/me', '/api/v1/courses']);
 
-test('web dashboard redirects guests to the login page', function () {
-    $this->get('/dashboard')->assertRedirect(route('login'));
-});
+test('removed Blade pages return not found', function (string $uri) {
+    $this->get($uri)->assertNotFound();
+})->with(['/dashboard', '/admin/users']);
