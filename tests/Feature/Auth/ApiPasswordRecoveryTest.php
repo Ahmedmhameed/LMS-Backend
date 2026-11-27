@@ -10,15 +10,15 @@ use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
 
-test('password recovery acknowledges existing and unknown addresses identically and emails a frontend link', function (string $endpoint) {
+test('password recovery acknowledges existing and unknown addresses identically and emails a frontend link', function () {
     Notification::fake();
     config(['app.frontend_url' => 'https://lms.example.test/']);
     $user = User::factory()->create(['email' => 'student+reset@example.test']);
 
-    $existing = $this->postJson($endpoint, ['email' => $user->email])->assertOk();
-    $this->postJson($endpoint, ['email' => 'missing@example.test'])
+    $existing = $this->postJson('/api/v1/auth/forgot-password', ['email' => $user->email])->assertOk();
+    $this->postJson('/api/v1/auth/forgot-password', ['email' => 'missing@example.test'])
         ->assertOk()->assertExactJson($existing->json());
-    $this->postJson($endpoint, ['email' => $user->email])
+    $this->postJson('/api/v1/auth/forgot-password', ['email' => $user->email])
         ->assertOk()->assertExactJson($existing->json());
 
     Notification::assertCount(1);
@@ -28,7 +28,7 @@ test('password recovery acknowledges existing and unknown addresses identically 
         return $url === 'https://lms.example.test/reset-password?token='.rawurlencode($notification->token)
             .'&email=student%2Breset%40example.test';
     });
-})->with(['/api/v1/auth/forgot-password', '/forgot-password']);
+});
 
 test('a valid reset changes the password, revokes all old tokens and consumes the reset token', function () {
     $user = User::factory()->create();

@@ -1,21 +1,12 @@
 <?php
 
-use Illuminate\Routing\RouteCollection;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 uses(TestCase::class);
 
 test('protected API routes return JSON 401 without an accept header or a web login route', function (string $uri) {
-    $router = app('router');
-    $routes = new RouteCollection;
-
-    foreach ($router->getRoutes() as $route) {
-        if ($route->getName() !== 'login') {
-            $routes->add($route);
-        }
-    }
-
-    $router->setRoutes($routes);
+    expect(Route::has('login'))->toBeFalse();
 
     $this->get($uri)->assertUnauthorized()
         ->assertExactJson(['message' => 'Unauthenticated.'])
