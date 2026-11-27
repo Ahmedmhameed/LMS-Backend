@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Running migrations changes the configured database.
 
 set -e
 
@@ -39,10 +40,19 @@ cleanup() {
 
 trap cleanup SIGINT SIGTERM
 
-# 1. Run Migrations & Setup Check
-echo -e "${YELLOW}[SYSTEM] Ensuring database migrations are up to date...${NC}"
+run_migrations=${DEV_MIGRATE:-0}
+for arg in "$@"; do
+    if [[ "$arg" == "--migrate" ]]; then
+        run_migrations=1
+    fi
+done
+
+echo -e "${YELLOW}[SYSTEM] Database migrations are off by default. Enable with --migrate or DEV_MIGRATE=1.${NC}"
 cd "${BACKEND_DIR}"
-php artisan migrate --force || true
+if [[ "$run_migrations" == "1" ]]; then
+    echo -e "${YELLOW}[SYSTEM] Applying database migrations...${NC}"
+    php artisan migrate --force || true
+fi
 
 echo -e "\n${GREEN}[SYSTEM] Launching development services...${NC}"
 echo -e "${CYAN}  → Backend API Server: http://127.0.0.1:8000${NC}"
