@@ -55,7 +55,7 @@ class CertificatePdfService
         $pdf->Cell(157, 6, 'Certificate ID: '.$certificate->certificate_number, 0, 1, 'R');
 
         $pdf->SetXY(20, 153);
-        $pdf->Cell(100, 6, 'Institution: LMS', 0, 0, 'L');
+        $pdf->Cell(100, 6, 'Institution: '.config('app.name'), 0, 0, 'L');
         $pdf->Cell(157, 6, 'Status: '.strtoupper($certificate->status), 0, 1, 'R');
 
         return $pdf->Output('S');
