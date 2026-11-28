@@ -61,6 +61,14 @@ class Course extends Model
             ->withTimestamps();
     }
 
+    public function hasActiveEnrollment(User|int $student): bool
+    {
+        return $this->students()
+            ->wherePivot('status', 'active')
+            ->whereKey($student instanceof User ? $student->id : $student)
+            ->exists();
+    }
+
     public function topics(): HasMany
     {
         return $this->hasMany(Topic::class);

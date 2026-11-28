@@ -22,6 +22,8 @@ class CourseCompletionService
 
     public function checkEligibility(Course $course, User $student): array
     {
+        abort_unless($course->hasActiveEnrollment($student), 403);
+
         $progressData = $this->progressService->calculateCourseProgress($course, $student);
         $gradeData = $this->gradebookService->calculateStudentCourseGrade($course, $student);
 
@@ -66,7 +68,7 @@ class CourseCompletionService
             return $existing;
         }
 
-        $isEnrolled = $course->students()->where('users.id', $student->id)->exists();
+        $isEnrolled = $course->hasActiveEnrollment($student);
         if (! $isEnrolled) {
             abort(403, 'Student is not enrolled in this course.');
         }

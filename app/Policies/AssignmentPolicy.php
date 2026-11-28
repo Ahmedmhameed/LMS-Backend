@@ -21,7 +21,7 @@ class AssignmentPolicy
         }
 
         if ($assignment->status === AssignmentStatus::Published
-            && $assignment->course->students()->where('users.id', $user->id)->exists()) {
+            && $assignment->course->hasActiveEnrollment($user)) {
             return true;
         }
 
@@ -37,7 +37,7 @@ class AssignmentPolicy
     {
         return $user->hasRole('student')
             && $assignment->status === AssignmentStatus::Published
-            && $assignment->course->students()->where('users.id', $user->id)->exists();
+            && $assignment->course->hasActiveEnrollment($user);
     }
 
     public function viewAllForAssignment(User $user, Assignment $assignment): bool
@@ -67,9 +67,7 @@ class AssignmentPolicy
     public function createSubmission(User $user, Assignment $assignment): bool
     {
         $isEnrolled = $assignment->course
-            ->students()
-            ->where('users.id', $user->id)
-            ->exists();
+            ->hasActiveEnrollment($user);
 
         if (! $isEnrolled) {
             return false;

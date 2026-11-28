@@ -16,7 +16,7 @@ class CoursePolicy
     {
         return $user->hasRole('admin')
             || $user->id === $course->teacher_id
-            || $course->students()->where('users.id', $user->id)->exists();
+            || $course->hasActiveEnrollment($user);
     }
 
     public function create(User $user): bool
@@ -53,7 +53,7 @@ class CoursePolicy
     public function participateAsStudent(User $user, Course $course): bool
     {
         return $user->hasRole('admin')
-            || $course->students()->where('users.id', $user->id)->exists();
+            || $course->hasActiveEnrollment($user);
     }
 
     public function complete(User $user, Course $course, int $studentId): bool
@@ -62,7 +62,9 @@ class CoursePolicy
             || ($user->hasRole('teacher') && $user->id === $course->teacher_id)
             || ($user->hasRole('student') && $user->id === $studentId);
 
-        return $canActForStudent && $course->students()->whereKey($studentId)->exists();
+        // A retry may read an already-issued completion after the enrollment becomes completed.
+        return $canActForStudent && ($course->hasActiveEnrollment($studentId)
+            || $course->completions()->where('student_id', $studentId)->exists());
     }
 
     public function join(User $user, Course $course): bool

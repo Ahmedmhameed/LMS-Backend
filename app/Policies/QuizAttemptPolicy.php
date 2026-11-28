@@ -17,12 +17,12 @@ class QuizAttemptPolicy
 
     public function update(User $user, QuizAttempt $attempt): bool
     {
-        return $user->id === $attempt->student_id && $attempt->status === 'in_progress';
+        return $this->submit($user, $attempt) && $attempt->status === 'in_progress';
     }
 
     public function submit(User $user, QuizAttempt $attempt): bool
     {
-        return $user->id === $attempt->student_id;
+        return $user->id === $attempt->student_id && $attempt->quiz->course->hasActiveEnrollment($user);
     }
 
     public function saveAnswer(User $user, QuizAttempt $attempt, Question $question): bool

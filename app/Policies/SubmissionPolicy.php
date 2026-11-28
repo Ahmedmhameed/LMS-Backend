@@ -33,9 +33,7 @@ class SubmissionPolicy
     public function create(User $user, Submission $submission): bool
     {
         $isEnrolled = $submission->assignment->course
-            ->students()
-            ->where('users.id', $user->id)
-            ->exists();
+            ->hasActiveEnrollment($user);
 
         if (! $isEnrolled) {
             return false;
@@ -54,7 +52,7 @@ class SubmissionPolicy
     public function submit(User $user, Submission $submission): bool
     {
         $isMember = ($user->id === $submission->student_id) || $this->isGroupMember($user, $submission);
-        if (! $isMember) {
+        if (! $isMember || ! $submission->assignment->course->hasActiveEnrollment($user)) {
             return false;
         }
 

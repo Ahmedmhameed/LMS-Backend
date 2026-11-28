@@ -12,7 +12,7 @@ class QuizPolicy
     {
         return $user->hasRole('admin')
             || $user->id === $course->teacher_id
-            || $course->students()->where('users.id', $user->id)->exists();
+            || $course->hasActiveEnrollment($user);
     }
 
     public function view(User $user, Quiz $quiz): bool
@@ -23,7 +23,7 @@ class QuizPolicy
             return true;
         }
 
-        return $quiz->status === 'published' && $course->students()->where('users.id', $user->id)->exists();
+        return $quiz->status === 'published' && $course->hasActiveEnrollment($user);
     }
 
     public function create(User $user, Course $course): bool

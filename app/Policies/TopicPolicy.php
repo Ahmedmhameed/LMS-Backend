@@ -12,7 +12,7 @@ class TopicPolicy
     {
         return $user->hasRole('admin')
             || $user->id === $topic->course->teacher_id
-            || $topic->course->students()->where('users.id', $user->id)->exists();
+            || $topic->course->hasActiveEnrollment($user);
     }
 
     public function create(User $user, Course $course): bool
