@@ -49,9 +49,21 @@ use App\Http\Controllers\Api\V1\CertificateController as CertificateApiControlle
 use App\Http\Controllers\Api\V1\ProfileController as ProfileApiController;
 use App\Http\Controllers\Api\V1\BlockController as BlockApiController;
 use App\Http\Controllers\Api\V1\UserSearchController;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
+    Route::get('health', function () {
+        try {
+            DB::connection()->selectOne('SELECT 1');
+            $connected = true;
+        } catch (\Exception) {
+            $connected = false;
+        }
+
+        return response()->json(['name' => config('app.name'), 'database' => $connected], $connected ? 200 : 503);
+    })->name('api.health');
+
     Route::post('auth/login', [AuthApiController::class, 'login'])
         ->middleware('throttle:6,1')
         ->name('api.auth.login');
