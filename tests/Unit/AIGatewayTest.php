@@ -6,12 +6,13 @@ use App\Models\Question;
 use App\Models\Topic;
 use App\Services\AI\AIGatewayService;
 use App\Services\DTOs\GenerationOptions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
-uses(TestCase::class);
+uses(TestCase::class, RefreshDatabase::class);
 
 beforeEach(function () {
     config(['services.openai.api_key' => 'test-key']);
@@ -42,7 +43,7 @@ it('hides provider errors after exhausting retries', function () {
 
     Http::assertSentCount(2);
     Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context) => $message === 'AI provider request failed.'
-        && str_contains($context['exception']->getMessage(), 'Internal provider details'))->twice();
+        && $context === ['model' => $context['model'], 'attempt' => $context['attempt'], 'status' => 500])->twice();
 });
 
 it('uses the fallback model after an HTTP failure', function () {

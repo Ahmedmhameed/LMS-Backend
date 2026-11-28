@@ -2,6 +2,10 @@
 
 return [
 
+    'api_key' => env('AI_API_KEY'),
+    'base_url' => env('AI_BASE_URL'),
+    'env_fallback' => (bool) env('AI_ENV_FALLBACK', false),
+
     /*
     |--------------------------------------------------------------------------
     | Selectable AI Models
@@ -9,8 +13,6 @@ return [
     |
     | Curated catalog of models exposed in the admin AI Settings UI. Each entry
     | maps a stable key to its provider and the provider-specific model id.
-    | The API key is sourced from the environment per provider (OPENAI_API_KEY
-    | / ANTHROPIC_API_KEY) and is intentionally not editable from the UI.
     |
     */
 

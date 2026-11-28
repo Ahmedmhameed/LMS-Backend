@@ -46,9 +46,10 @@ class AIGatewayService
         // Timeout in constructor is in ms, convert to seconds for Guzzle HTTP client timeout
         $timeoutSeconds = max(1, (int) ceil($this->timeout / 1000));
 
-        $response = $this->requestWithFallback(fn (string $modelId, string $provider, string $apiKey) => $this->http->withToken($apiKey)
+        $response = $this->requestWithFallback(fn (string $modelId, string $baseUrl, #[\SensitiveParameter] string $apiKey) => $this->http->withToken($apiKey)
+            ->withoutRedirecting()
             ->timeout($timeoutSeconds)
-            ->post($this->endpoint('chat/completions', $provider), [
+            ->post(rtrim($baseUrl, '/').'/chat/completions', [
                 'model' => $modelId,
                 'messages' => [
                     ['role' => 'system', 'content' => 'You are an academic grading assistant. Respond ONLY with valid JSON.'],
@@ -72,8 +73,8 @@ class AIGatewayService
             'confidence' => is_numeric($content['confidence'] ?? null) ? (float) $content['confidence'] : 0.5,
             'matched_criteria' => $content['matched_criteria'] ?? null,
             'prompt' => $prompt,
-            'raw_response' => $response->json(),
-            'usage' => $this->normalizeUsage($response->json('usage')),
+            'raw_response' => $response,
+            'usage' => $this->normalizeUsage($response['usage'] ?? null),
         ], (float) $question->points);
     }
 
@@ -83,9 +84,10 @@ class AIGatewayService
 
         $timeoutSeconds = max(1, (int) ceil($this->timeout / 1000));
 
-        $response = $this->requestWithFallback(fn (string $modelId, string $provider, string $apiKey) => $this->http->withToken($apiKey)
+        $response = $this->requestWithFallback(fn (string $modelId, string $baseUrl, #[\SensitiveParameter] string $apiKey) => $this->http->withToken($apiKey)
+            ->withoutRedirecting()
             ->timeout($timeoutSeconds)
-            ->post($this->endpoint('chat/completions', $provider), [
+            ->post(rtrim($baseUrl, '/').'/chat/completions', [
                 'model' => $modelId,
                 'messages' => [
                     ['role' => 'system', 'content' => 'You are a question generation assistant. Respond ONLY with valid JSON.'],
@@ -111,41 +113,46 @@ class AIGatewayService
      */
     public function healthCheck(): array
     {
-        $start = microtime(true);
+        $result = $this->testConnection();
+
+        return [
+            'healthy' => $result['ok'],
+            'latency_ms' => $result['latency_ms'],
+            'error' => $result['ok'] ? null : ($result['status'] === 412 ? AiCredentials::NOT_CONFIGURED : self::UNAVAILABLE_MESSAGE),
+            'checked_at' => now(),
+        ];
+    }
+
+    /** @return array{ok: bool, status: int, latency_ms: int} */
+    public function testConnection(): array
+    {
+        $start = hrtime(true);
+        $credentials = app(AiCredentials::class)->resolve($this->provider);
+        if ($credentials['api_key'] === null || $credentials['base_url'] === null) {
+            return ['ok' => false, 'status' => 412, 'latency_ms' => 0];
+        }
 
         try {
-            $apiKey = $this->providerKey($this->provider);
-            $response = $this->http->withToken($apiKey)
+            $response = $this->http->withToken($credentials['api_key'])
+                ->withoutRedirecting()
                 ->timeout(min(5, max(1, (int) ceil($this->timeout / 1000))))
-                ->get($this->endpoint('models', $this->provider));
-
-            $this->ensureSuccessful($response);
-
-            return [
-                'healthy' => true,
-                'latency_ms' => (int) ((microtime(true) - $start) * 1000),
-                'error' => null,
-                'checked_at' => now(),
-            ];
-        } catch (Throwable $e) {
-            Log::warning('AI provider health check failed.', [
-                'provider' => $this->provider,
-                'exception' => $e,
-            ]);
-
-            return [
-                'healthy' => false,
-                'latency_ms' => (int) ((microtime(true) - $start) * 1000),
-                'error' => self::UNAVAILABLE_MESSAGE,
-                'checked_at' => now(),
-            ];
+                ->get(rtrim($credentials['base_url'], '/').'/models');
+            $status = $response->status();
+        } catch (Throwable) {
+            $status = 502;
         }
+
+        return [
+            'ok' => $status >= 200 && $status < 300,
+            'status' => $status,
+            'latency_ms' => (int) ((hrtime(true) - $start) / 1_000_000),
+        ];
     }
 
     /**
      * Cycle through the primary then fallback model on each retry attempt.
      */
-    private function requestWithFallback(callable $buildRequest): Response
+    private function requestWithFallback(callable $buildRequest): array
     {
         $models = $this->fallbackModel !== '' && $this->fallbackModel !== $this->primaryModel
             ? [$this->primaryModel, $this->fallbackModel]
@@ -154,28 +161,38 @@ class AIGatewayService
         $availableModels = [];
         foreach ($models as $modelKey) {
             $provider = $this->modelProvider($modelKey);
-            try {
-                $availableModels[] = [$this->modelId($modelKey), $provider, $this->providerKey($provider)];
-            } catch (RuntimeException) {
+            $credentials = app(AiCredentials::class)->resolve($provider);
+            if ($credentials['api_key'] === null || $credentials['base_url'] === null) {
+                Log::warning('Skipping AI provider without credentials.', ['provider' => $provider]);
+
                 continue;
             }
+            $availableModels[] = [$this->modelId($modelKey), $credentials['base_url'], $credentials['api_key']];
         }
 
         $this->lastModelId = null;
-        for ($attempt = 0; $availableModels !== [] && $attempt < max(1, $this->maxRetries); $attempt++) {
-            [$modelId, $provider, $apiKey] = $availableModels[$attempt % count($availableModels)];
+        if ($availableModels === []) {
+            throw new RuntimeException(AiCredentials::NOT_CONFIGURED);
+        }
+
+        for ($attempt = 0; $attempt < max(1, $this->maxRetries); $attempt++) {
+            [$modelId, $baseUrl, $apiKey] = $availableModels[$attempt % count($availableModels)];
             $this->lastModelId = $modelId;
 
+            $status = null;
             try {
-                $response = $buildRequest($modelId, $provider, $apiKey);
+                $response = $buildRequest($modelId, $baseUrl, $apiKey);
+                $status = $response->status();
                 $this->ensureSuccessful($response);
 
-                return $response;
-            } catch (Throwable $e) {
+                $payload = $response->json();
+
+                return is_array($payload) ? $this->redactCredential($payload, $apiKey) : [];
+            } catch (Throwable) {
                 Log::warning('AI provider request failed.', [
                     'model' => $modelId,
                     'attempt' => $attempt + 1,
-                    'exception' => $e,
+                    'status' => $status,
                 ]);
             }
         }
@@ -185,16 +202,14 @@ class AIGatewayService
 
     private function ensureSuccessful(Response $response): void
     {
-        $response->throw();
-
         if (! $response->successful()) {
             throw new RuntimeException('Unexpected AI provider HTTP status: '.$response->status());
         }
     }
 
-    private function completionContent(Response $response): array
+    private function completionContent(array $response): array
     {
-        $content = $response->json('choices.0.message.content');
+        $content = data_get($response, 'choices.0.message.content');
 
         if (is_string($content)) {
             $content = json_decode($content, true);
@@ -205,6 +220,21 @@ class AIGatewayService
         }
 
         return $content;
+    }
+
+    private function redactCredential(array $payload, #[\SensitiveParameter] string $key): array
+    {
+        $redacted = [];
+        foreach ($payload as $field => $value) {
+            $field = is_string($field) ? str_replace($key, '[redacted]', $field) : $field;
+            $redacted[$field] = match (true) {
+                is_string($value) => str_replace($key, '[redacted]', $value),
+                is_array($value) => $this->redactCredential($value, $key),
+                default => $value,
+            };
+        }
+
+        return $redacted;
     }
 
     private function invalidCompletion(string $reason): never
@@ -235,26 +265,5 @@ class AIGatewayService
     private function modelProvider(string $key): string
     {
         return config("ai.models.$key.provider", $this->provider);
-    }
-
-    private function providerKey(string $provider): string
-    {
-        $key = (string) config("services.{$provider}.api_key", '');
-        if (trim($key) === '') {
-            Log::warning('Skipping AI provider without credentials.', ['provider' => $provider]);
-
-            throw new RuntimeException(self::UNAVAILABLE_MESSAGE);
-        }
-
-        return $key;
-    }
-
-    private function endpoint(string $path, string $provider): string
-    {
-        return match ($provider) {
-            'openai' => 'https://api.openai.com/v1/'.$path,
-            'anthropic' => 'https://api.anthropic.com/v1/'.$path,
-            default => throw new \InvalidArgumentException("Unknown AI provider: {$provider}"),
-        };
     }
 }

@@ -35,7 +35,7 @@ class ActivityLogService
      * Supports a category filter plus optional free-text action/actor/target
      * filters, returning a paginated set of real activity_log rows.
      */
-    public function query(array $query, int $perPage = 15)
+    public function query(array $query, int $perPage = 15, bool $includeCredentialEvents = true)
     {
         [$from, $to] = $this->resolveRange($query);
 
@@ -46,6 +46,10 @@ class ActivityLogService
 
         $logs = Activity::query()
             ->with(['causer', 'subject'])
+            ->when(! $includeCredentialEvents, fn ($logs) => $logs->where(
+                fn ($events) => $events->whereNull('event')
+                    ->orWhereNotIn('event', ['ai_credentials.updated', 'ai_credentials.deleted'])
+            ))
             ->when($from, fn ($q) => $q->where('created_at', '>=', $from))
             ->when($to, fn ($q) => $q->where('created_at', '<=', $to))
             ->when($category, fn ($q) => $q->where('log_name', $category))

@@ -468,6 +468,14 @@ Route::prefix('v1')->group(function () {
             Route::put('ai-settings', [AdminAiSettingsApiController::class, 'update'])
                 ->name('api.admin.ai-settings.update');
 
+            Route::delete('ai-settings/{credential}', [AdminAiSettingsApiController::class, 'deleteCredential'])
+                ->whereIn('credential', ['api-key', 'base-url'])
+                ->name('api.admin.ai-settings.credentials.delete');
+
+            Route::post('ai-settings/test', [AdminAiSettingsApiController::class, 'testConnection'])
+                ->middleware('throttle:5,1')
+                ->name('api.admin.ai-settings.test');
+
             Route::get('analytics/export', [AdminAnalyticsApiController::class, 'export'])
                 ->name('api.admin.analytics.export');
 

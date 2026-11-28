@@ -12,7 +12,7 @@ class ActivityLogCsvExport
     /** @param array<string, mixed> $filters */
     public function export(array $filters): StreamedResponse
     {
-        $logs = $this->activityLogService->query($filters, perPage: 100000);
+        $logs = $this->activityLogService->query($filters, perPage: 100000, includeCredentialEvents: false);
 
         $fileName = 'activity-log-'.now()->format('Y-m-d').'.csv';
 
