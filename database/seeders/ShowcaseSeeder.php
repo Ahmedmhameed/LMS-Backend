@@ -11,19 +11,22 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class ShowcaseSeeder extends Seeder
 {
-    public function run(): void
+    /** @return array<string, string> Email to newly generated password. */
+    public function run(): array
     {
-        DB::transaction(function (): void {
+        return DB::transaction(function (): array {
+            $credentials = [];
             $this->call(RoleAndPermissionSeeder::class);
-            $teachers = [$this->account('teacher', 1), $this->account('teacher', 2)];
-            $this->account('admin', 1);
+            $teachers = [$this->account('teacher', 1, $credentials), $this->account('teacher', 2, $credentials)];
+            $this->account('admin', 1, $credentials);
 
             $students = [];
             for ($number = 1; $number <= 5; $number++) {
-                $students[] = $this->account('student', $number);
+                $students[] = $this->account('student', $number, $credentials);
             }
 
             foreach (['Web Foundations', 'Database Foundations'] as $index => $title) {
@@ -52,16 +55,21 @@ class ShowcaseSeeder extends Seeder
                     $this->seedCertificate($course, $students[0]);
                 }
             }
+
+            return $credentials;
         });
     }
 
-    private function account(string $role, int $number): User
+    private function account(string $role, int $number, array &$credentials): User
     {
-        $user = User::firstOrCreate(['email' => "{$role}{$number}@example.test"], [
+        $email = "{$role}{$number}@example.test";
+        $password = Str::password(16);
+        $user = User::updateOrCreate(['email' => $email], [
             'name' => 'Demo '.ucfirst($role).' '.$number,
-            'password' => Hash::make((string) config('demo.password')),
+            'password' => Hash::make($password),
             'email_verified_at' => now(),
         ]);
+        $credentials[$email] = $password;
         $user->syncRoles([$role]);
         $user->profile()->updateOrCreate([], ['institution' => 'Demo Academy']);
 

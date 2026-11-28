@@ -335,18 +335,20 @@ immediately gradable by the same AI grading pipeline.
 ## Demo Academy showcase
 
 Use an isolated SQLite file named `moodls-demo.sqlite`. Set the absolute path in
-`DB_DATABASE`, and set `DB_CONNECTION=sqlite`, `DEMO_MODE=1`, `MAIL_MAILER=log`,
-and a local `DEMO_PASSWORD` of at least 12 characters. Configure the frontend
+`DB_DATABASE`, and set `DB_CONNECTION=sqlite`, `DEMO_MODE=1`, and `MAIL_MAILER=log`.
+Configure the frontend
 URL for the demo origin. Refresh cached configuration after changing variables.
 
 Create the empty file, then run `php artisan migrate` and `php artisan demo:seed`.
-Sign in with `admin1@example.test`, `teacher1@example.test` or
-`student1@example.test` using the configured demo password. The certificate
+Each run generates fresh passwords, shown once on an interactive terminal. For
+non-interactive use, pass `--password-file=/private/path/demo-credentials.tsv`
+to write them once to a new file with mode `0600`. Sign in with an account
+from that output, such as `admin1@example.test`. The certificate
 number is `DEMO-ACADEMY-001`. Demo mail, including reset links, goes to local logs.
 Keep the logs private.
 
 Run `php artisan demo:reset` manually to erase and reseed the dedicated demo
-database. There is no scheduled reset configured. The commands refuse production
+database. The same password-file option applies. There is no scheduled reset configured. The commands refuse production
 unless `DEMO_ALLOW=1` is also explicitly set. Use it only for an isolated demo.
 `GET /api/v1/health` reports application name and database connectivity.
 
