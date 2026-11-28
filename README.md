@@ -349,3 +349,5 @@ Run `php artisan demo:reset` manually to erase and reseed the dedicated demo
 database. There is no scheduled reset configured. The commands refuse production
 unless `DEMO_ALLOW=1` is also explicitly set. Use it only for an isolated demo.
 `GET /api/v1/health` reports application name and database connectivity.
+
+See [Moodls showcase system limits](docs/SYSTEM_LIMITS.md) before presenting the demo.
