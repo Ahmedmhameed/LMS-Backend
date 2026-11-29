@@ -2,6 +2,8 @@
 
 namespace App\Policies;
 
+use App\Enums\CourseEnrollmentMode;
+use App\Enums\CourseVisibility;
 use App\Models\Course;
 use App\Models\User;
 
@@ -69,6 +71,9 @@ class CoursePolicy
 
     public function join(User $user, Course $course): bool
     {
-        return $user->hasRole('student') && $course->enrollment_mode->value !== 'code_only';
+        return $user->hasRole('student')
+            && $course->status === 'published'
+            && $course->visibility === CourseVisibility::PUBLIC
+            && $course->enrollment_mode !== CourseEnrollmentMode::CODE_ONLY;
     }
 }
