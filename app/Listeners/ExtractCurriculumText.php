@@ -16,6 +16,12 @@ class ExtractCurriculumText implements ShouldQueue
 {
     use InteractsWithQueue;
 
+    public int $timeout = 120;
+
+    public int $tries = 2;
+
+    public array $backoff = [30];
+
     public function handle(CurriculumUploaded $event): void
     {
         $topic = $event->topic;

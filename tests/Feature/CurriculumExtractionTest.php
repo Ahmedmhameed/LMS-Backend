@@ -134,6 +134,112 @@ class CurriculumExtractionTest extends TestCase
         $this->assertNull($topic->extraction_error);
     }
 
+    public function test_document_limits_reject_files_without_storing_text(): void
+    {
+        config(['curriculum.max_pdf_pages' => 1]);
+        $this->assertExtraction(
+            UploadedFile::fake()->createWithContent('two-pages.pdf', $this->twoPagePdf()),
+            ExtractionStatus::Failed,
+            'PDF exceeds the maximum allowed page count of 1.',
+        );
+
+        $this->assertExtraction(
+            $this->docx(str_repeat(' ', 5 * 1024 * 1024 + 1)),
+            ExtractionStatus::Failed,
+            'DOCX document XML exceeds the maximum allowed size.',
+        );
+
+        config(['curriculum.max_docx_uncompressed_bytes' => 1024]);
+        $this->assertExtraction(
+            $this->docx($this->wordXml('Notes'), extraBytes: 1024),
+            ExtractionStatus::Failed,
+            'DOCX exceeds the maximum allowed uncompressed size.',
+        );
+    }
+
+    public function test_small_docx_extracts_and_document_type_declarations_are_rejected(): void
+    {
+        $this->assertExtraction($this->docx($this->wordXml('Lesson notes')), ExtractionStatus::Completed, 'Lesson notes');
+
+        $reference = UploadedFile::fake()->createWithContent('marker.txt', 'Private fixture marker');
+        $xml = '<!DOCTYPE w:document [<!ENTITY marker SYSTEM "file://'.$reference->getPathname().'">]>'
+            .$this->wordXml('&marker;');
+        $this->assertExtraction(
+            $this->docx($xml),
+            ExtractionStatus::Failed,
+            'Unable to parse the curriculum DOCX.',
+        );
+    }
+
+    public function test_listener_declares_queue_limits(): void
+    {
+        $listener = new ExtractCurriculumText;
+        $this->assertSame(120, $listener->timeout);
+        $this->assertSame(2, $listener->tries);
+        $this->assertSame([30], $listener->backoff);
+    }
+
+    private function assertExtraction(UploadedFile $file, ExtractionStatus $status, string $result): void
+    {
+        Storage::fake('local');
+        $topic = Topic::factory()->for(Course::factory()->forTeacher($this->teacher()))->create();
+        $path = $file->store('curriculum', 'local');
+        (new ExtractCurriculumText)->handle(new CurriculumUploaded($topic, $path, $file->getClientOriginalName()));
+        $topic->refresh();
+
+        $this->assertSame($status, $topic->extraction_status);
+        if ($status === ExtractionStatus::Failed) {
+            $this->assertNull($topic->curriculum_text);
+            $this->assertSame($result, $topic->extraction_error);
+        } else {
+            $this->assertSame($result, $topic->curriculum_text);
+            $this->assertNull($topic->extraction_error);
+        }
+    }
+
+    private function docx(string $xml, int $extraBytes = 0): UploadedFile
+    {
+        if (! extension_loaded('zip') || ! extension_loaded('dom') || ! extension_loaded('fileinfo')) {
+            $this->markTestSkipped('DOCX extraction requires zip, dom and fileinfo.');
+        }
+
+        $file = UploadedFile::fake()->create('test.docx');
+        $archive = new \ZipArchive;
+        $this->assertTrue($archive->open($file->getPathname(), \ZipArchive::OVERWRITE));
+        $this->assertTrue($archive->addFromString('word/document.xml', $xml));
+        $this->assertTrue($archive->setCompressionName('word/document.xml', \ZipArchive::CM_STORE));
+        if ($extraBytes > 0) {
+            $this->assertTrue($archive->addFromString('word/media/extra', str_repeat('0', $extraBytes)));
+        }
+        $this->assertTrue($archive->close());
+
+        return $file;
+    }
+
+    private function wordXml(string $content): string
+    {
+        return '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            .'<w:body><w:p><w:r><w:t>'.$content.'</w:t></w:r></w:p></w:body></w:document>';
+    }
+
+    private function twoPagePdf(): string
+    {
+        $pdf = "%PDF-1.4\n";
+        $offsets = '';
+        foreach ([
+            '<< /Type /Catalog /Pages 2 0 R >>',
+            '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>',
+        ] as $index => $object) {
+            $offsets .= sprintf("%010d 00000 n \n", strlen($pdf));
+            $pdf .= ($index + 1)." 0 obj\n".$object."\nendobj\n";
+        }
+
+        return $pdf."xref\n0 5\n0000000000 65535 f \n".$offsets
+            ."trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n".strlen($pdf)."\n%%EOF\n";
+    }
+
     public function test_rejects_non_pdf_content_with_pdf_extension(): void
     {
         $teacher = $this->teacher();
