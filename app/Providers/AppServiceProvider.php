@@ -57,5 +57,11 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('ai-grade', function (Request $request) {
             return Limit::perMinute(30)->by($request->user()?->id ?: $request->ip());
         });
+
+        foreach (['uploads' => 10, 'imports' => 10, 'exports' => 5, 'extract' => 5] as $name => $attempts) {
+            RateLimiter::for($name, function (Request $request) use ($attempts) {
+                return Limit::perMinute($attempts)->by($request->user()?->id ?: $request->ip());
+            });
+        }
     }
 }

@@ -233,6 +233,7 @@ Route::prefix('v1')->group(function () {
 
             Route::post('resources', [ResourceApiController::class, 'store'])
                 ->middleware('role:teacher|admin')
+                ->middleware('throttle:uploads')
                 ->name('api.resources.store');
         });
 
@@ -257,6 +258,7 @@ Route::prefix('v1')->group(function () {
 
         Route::post('lessons/{lesson}/resources', [ResourceApiController::class, 'storeForLesson'])
             ->middleware('role:teacher|admin')
+            ->middleware('throttle:uploads')
             ->name('api.lessons.resources.store');
 
         Route::post('lessons/{lesson}/complete', [LessonApiController::class, 'complete'])
@@ -343,6 +345,7 @@ Route::prefix('v1')->group(function () {
                 ->name('api.ai-questions.drafts');
 
             Route::post('curriculum', [CurriculumUploadApiController::class, 'store'])
+                ->middleware('throttle:extract')
                 ->name('api.curriculum.store');
         });
 
@@ -454,6 +457,7 @@ Route::prefix('v1')->group(function () {
                 ->name('api.admin.users.index');
 
             Route::get('users/export', [AdminUserApiController::class, 'export'])
+                ->middleware('throttle:exports')
                 ->name('api.admin.users.export');
 
             Route::get('users/{user}', [AdminUserApiController::class, 'show'])
@@ -480,12 +484,14 @@ Route::prefix('v1')->group(function () {
                 ->name('api.admin.ai-settings.test');
 
             Route::get('analytics/export', [AdminAnalyticsApiController::class, 'export'])
+                ->middleware('throttle:exports')
                 ->name('api.admin.analytics.export');
 
             Route::get('analytics', [AdminAnalyticsApiController::class, 'index'])
                 ->name('api.admin.analytics.index');
 
             Route::get('activity-log/export', [AdminActivityLogApiController::class, 'export'])
+                ->middleware('throttle:exports')
                 ->name('api.admin.activity-log.export');
 
             Route::get('activity-log', [AdminActivityLogApiController::class, 'index'])
@@ -603,18 +609,18 @@ Route::prefix('v1')->group(function () {
         Route::delete('extensions/{extension}', [AssignmentExtensionApiController::class, 'destroy'])->name('api.extensions.destroy');
 
         // Versioned Submissions & Files
-        Route::post('assignments/{assignment}/attempts', [SubmissionApiController::class, 'submitAttempt'])->name('api.assignments.attempts.store');
+        Route::post('assignments/{assignment}/attempts', [SubmissionApiController::class, 'submitAttempt'])->middleware('throttle:uploads')->name('api.assignments.attempts.store');
         Route::get('submissions/{submission}/versions', [SubmissionVersionApiController::class, 'index'])->name('api.submissions.versions.index');
         Route::get('submission-files/{file}/download', [SubmissionFileApiController::class, 'download'])->name('api.submission-files.download');
 
         // Question Bank Import/Export
-        Route::post('topics/{topic}/questions/import/preview', [QuestionImportExportApiController::class, 'previewImport'])->name('api.questions.import.preview');
-        Route::post('topics/{topic}/questions/import', [QuestionImportExportApiController::class, 'import'])->name('api.questions.import');
-        Route::get('topics/{topic}/questions/export', [QuestionImportExportApiController::class, 'export'])->name('api.questions.export');
+        Route::post('topics/{topic}/questions/import/preview', [QuestionImportExportApiController::class, 'previewImport'])->middleware('throttle:imports')->name('api.questions.import.preview');
+        Route::post('topics/{topic}/questions/import', [QuestionImportExportApiController::class, 'import'])->middleware('throttle:imports')->name('api.questions.import');
+        Route::get('topics/{topic}/questions/export', [QuestionImportExportApiController::class, 'export'])->middleware('throttle:exports')->name('api.questions.export');
 
         // Bulk CSV Enrollment
-        Route::post('courses/{course}/enrollments/import/preview', [BulkEnrollmentApiController::class, 'preview'])->name('api.enrollments.import.preview');
-        Route::post('courses/{course}/enrollments/import', [BulkEnrollmentApiController::class, 'import'])->name('api.enrollments.import');
+        Route::post('courses/{course}/enrollments/import/preview', [BulkEnrollmentApiController::class, 'preview'])->middleware('throttle:imports')->name('api.enrollments.import.preview');
+        Route::post('courses/{course}/enrollments/import', [BulkEnrollmentApiController::class, 'import'])->middleware('throttle:imports')->name('api.enrollments.import');
 
         // Notifications
         Route::get('notifications', [NotificationApiController::class, 'index'])
