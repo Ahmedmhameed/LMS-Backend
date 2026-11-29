@@ -74,7 +74,7 @@ test('AnswerResource includes top level question_id final_score ai_score ai_feed
         'graded_by' => 'system',
     ]);
 
-    $resource = (new AnswerResource($answer->load('question')))->toArray(request());
+    $resource = (new AnswerResource($answer->load('question')))->resolve((clone request())->setUserResolver(fn () => $this->teacher));
 
     expect($resource)->toHaveKeys([
         'id', 'submission_id', 'question_id', 'score', 'final_score',
@@ -98,7 +98,7 @@ test('SubmissionResource answers_pending_ai counts 0 when objective questions ar
     ]);
 
     $this->submission->load(['answers.question']);
-    $resource = (new SubmissionResource($this->submission))->toArray(request());
+    $resource = (new SubmissionResource($this->submission))->resolve((clone request())->setUserResolver(fn () => $this->teacher));
 
     expect($resource['answers_pending_ai'])->toBe(0)
         ->and($resource['total_score'])->toEqual(5);
@@ -130,10 +130,9 @@ test('submitting finalizing recalculates objective scores and total score', func
     ]);
 
     $response = $this->actingAs($this->student)->postJson("/api/v1/submissions/{$this->submission->id}/submit");
-    $response->assertStatus(200);
+    $response->assertStatus(200)->assertJsonMissingPath('data.total_score');
 
     $this->submission->refresh();
     expect($this->submission->status->value)->toBe('submitted')
-        ->and($this->submission->answers()->first()->final_score)->toEqual(5)
-        ->and((new SubmissionResource($this->submission->load('answers')))->toArray(request())['total_score'])->toEqual(5);
+        ->and($this->submission->answers()->first()->final_score)->toEqual(5);
 });

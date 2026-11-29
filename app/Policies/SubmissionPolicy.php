@@ -6,6 +6,7 @@ use App\Enums\AssignmentStatus;
 use App\Enums\SubmissionStatus;
 use App\Models\Submission;
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
 
 class SubmissionPolicy
 {
@@ -28,6 +29,17 @@ class SubmissionPolicy
         }
 
         return false;
+    }
+
+    public function viewReleasedResult(User $user, Submission $submission): Response
+    {
+        if ($this->review($user, $submission)) {
+            return Response::allow();
+        }
+
+        return $submission->status === SubmissionStatus::Released && $this->view($user, $submission)
+            ? Response::allow()
+            : Response::deny('Results have not been released yet.');
     }
 
     public function create(User $user, Submission $submission): bool

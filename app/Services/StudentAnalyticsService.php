@@ -148,7 +148,7 @@ class StudentAnalyticsService
             $q->select('id')->from('assignments')->whereIn('course_id', $courseIds);
         })
             ->where('student_id', $student->id)
-            ->whereIn('status', ['released', 'graded'])
+            ->where('status', 'released')
             ->with(['assignment.course'])
             ->latest('updated_at')
             ->take(5)

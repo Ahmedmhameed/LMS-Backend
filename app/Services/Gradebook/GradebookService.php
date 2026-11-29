@@ -2,6 +2,7 @@
 
 namespace App\Services\Gradebook;
 
+use App\Enums\SubmissionStatus;
 use App\Models\Assignment;
 use App\Models\Course;
 use App\Models\GradeCategory;
@@ -36,8 +37,7 @@ class GradebookService
 
         $gradeItem->update(['title' => $assignment->title, 'max_points' => $maxPoints]);
 
-        $statusVal = $submission->status instanceof \BackedEnum ? $submission->status->value : (string) $submission->status;
-        $isReleased = in_array($statusVal, ['released', 'graded']);
+        $isReleased = $submission->status === SubmissionStatus::Released;
 
         // Determine effective score according to grading policy
         if ($submission->answers()->exists()) {
@@ -128,7 +128,7 @@ class GradebookService
 
         $gradeItem->update(['title' => $quiz->title, 'max_points' => $maxPoints]);
 
-        $isReleased = in_array($attempt->status, ['released', 'graded']);
+        $isReleased = $attempt->status === 'released';
 
         return StudentGrade::updateOrCreate(
             [
@@ -154,11 +154,15 @@ class GradebookService
 
         foreach ($gradeItems as $item) {
             $studentGrade = $item->studentGrades->first();
-            if (! $studentGrade || ! $studentGrade->is_released) {
+            if (! $studentGrade) {
                 continue;
             }
 
-            $score = $studentGrade->effective_score ?? 0.0;
+            $score = $this->publishedScore($item, $studentGrade, $student);
+            if ($score === null) {
+                continue;
+            }
+
             $maxPoints = $item->max_points ?: 100;
 
             $totalEarnedPoints += $score;
@@ -190,6 +194,47 @@ class GradebookService
             'letter_grade' => $letterGrade,
             'items' => $itemScores,
         ];
+    }
+
+    private function publishedScore(GradeItem $item, StudentGrade $grade, User $student): ?float
+    {
+        // Older gradebook rows may have a stale release flag. The assessment state is authoritative.
+        if ($item->item_type === 'quiz') {
+            $attempt = QuizAttempt::where('quiz_id', $item->item_id)
+                ->where('student_id', $student->id)->latest('id')->first();
+
+            return $attempt?->status === 'released'
+                ? (float) ($grade->override_score ?? $attempt->total_score)
+                : null;
+        }
+
+        if ($item->item_type === 'assignment') {
+            $assignment = Assignment::where('course_id', $item->course_id)->find($item->item_id);
+            if (! $assignment) {
+                return null;
+            }
+
+            $submissions = $assignment->submissions()->where(function ($query) use ($student) {
+                $query->where('student_id', $student->id)
+                    ->orWhereJsonContains('group_members_snapshot->member_ids', $student->id)
+                    ->orWhere(function ($legacy) use ($student) {
+                        $legacy->whereNull('group_members_snapshot->member_ids')
+                            ->whereHas('group.members', fn ($members) => $members->whereKey($student->id));
+                    });
+            });
+            $latest = (clone $submissions)->latest('id')->first();
+            if ($latest?->status !== SubmissionStatus::Released) {
+                return null;
+            }
+
+            $calculated = $assignment->grading_policy === 'highest_grade'
+                ? $submissions->where('status', SubmissionStatus::Released->value)->max('total_score')
+                : $latest->total_score;
+
+            return (float) ($grade->override_score ?? $calculated);
+        }
+
+        return $grade->is_released ? (float) ($grade->effective_score ?? 0) : null;
     }
 
     public function getCourseGradebookMatrix(Course $course): array
@@ -267,7 +312,7 @@ class GradebookService
                 'override_by' => $teacher->id,
                 'override_reason' => $reason,
                 'override_at' => now(),
-                'is_released' => true,
+                ...($item->item_type === 'manual' ? ['is_released' => true] : []),
             ]
         );
     }

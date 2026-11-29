@@ -15,7 +15,7 @@ class AnswerController extends Controller
 {
     public function index(Request $request, Assignment $assignment, Submission $submission)
     {
-        $this->authorize('view', $submission);
+        $this->authorize('viewReleasedResult', $submission);
 
         $answers = $submission->answers()->with('question')->get();
 
@@ -24,7 +24,7 @@ class AnswerController extends Controller
 
     public function show(Request $request, Assignment $assignment, Submission $submission, Answer $answer)
     {
-        $this->authorize('view', $answer);
+        $this->authorize('viewReleasedResult', $answer->submission);
 
         $user = $request->user();
 

@@ -1,9 +1,11 @@
 <?php
 
+use App\Models\Assignment;
 use App\Models\Course;
 use App\Models\GradeCategory;
 use App\Models\GradeItem;
 use App\Models\StudentGrade;
+use App\Models\Submission;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
@@ -35,12 +37,20 @@ beforeEach(function () {
         'weight' => 50.0,
     ]);
 
+    $assignment = Assignment::factory()->forCourse($this->course)->forTeacher($this->teacher)->published()->create();
+    Submission::factory()->create([
+        'assignment_id' => $assignment->id,
+        'student_id' => $this->student->id,
+        'status' => 'released',
+        'total_score' => 92,
+    ]);
+
     $this->gradeItem = GradeItem::create([
         'course_id' => $this->course->id,
         'category_id' => $this->category->id,
         'title' => 'Exam 1',
         'item_type' => 'assignment',
-        'item_id' => 1,
+        'item_id' => $assignment->id,
         'max_points' => 100,
     ]);
 

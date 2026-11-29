@@ -144,6 +144,14 @@ test('centralized gradebook matrices and teacher grade overrides work', function
         'max_points' => 100,
     ]);
 
+    $quiz->attempts()->create([
+        'student_id' => $this->student->id,
+        'status' => 'released',
+        'started_at' => now()->subMinutes(5),
+        'expires_at' => now(),
+        'total_score' => 85,
+    ]);
+
     StudentGrade::create([
         'grade_item_id' => $item->id,
         'student_id' => $this->student->id,
