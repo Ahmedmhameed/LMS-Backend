@@ -195,6 +195,14 @@ for later fine-tuning/quality review)*
 ## 9. AI Integration Design
 
 ### 9.1 AI Gateway Service
+
+Set `AI_ALLOWED_HOSTS` to a comma-separated list of exact provider hostnames, such as
+`api.openai.com,api.anthropic.com`. If the list is empty, public unicast
+destinations are eligible. Every resolved A and AAAA address must pass the
+destination check before the gateway pins a validated address for the request.
+Provider URLs require HTTPS outside local and testing environments. Loopback
+requires `AI_ALLOW_LOOPBACK=true` and is available only in those environments.
+
 A single `App\Services\AI\AIGatewayService` class exposes two methods:
 
 - `generateQuestions(Topic $topic, array $options): array`

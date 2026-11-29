@@ -6,6 +6,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Services\AI\AiCredentials;
 use App\Services\AI\AIGatewayService;
+use App\Services\AI\AiEndpointGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -18,6 +19,7 @@ uses(TestCase::class, RefreshDatabase::class);
 
 beforeEach(function () {
     Http::preventStrayRequests();
+    app()->instance(AiEndpointGuard::class, new AiEndpointGuard(fn (string $host) => $host === 'provider.example.test' ? ['93.184.216.34'] : []));
     $this->admin = User::factory()->create();
     $this->admin->assignRole(Role::findOrCreate('admin'));
     $this->actingAs($this->admin, 'sanctum');

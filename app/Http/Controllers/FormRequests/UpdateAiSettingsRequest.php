@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\FormRequests;
 
 use App\Services\AI\AiCredentials;
+use App\Services\AI\AiEndpointGuard;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -37,7 +38,7 @@ class UpdateAiSettingsRequest extends FormRequest
             'api_key' => ['nullable', 'string', 'min:20', 'max:200'],
             'base_url' => ['bail', 'nullable', 'string', 'max:255', function ($attribute, $value, $fail) {
                 if (! AiCredentials::validBaseUrl($value)) {
-                    $fail('The base URL must be a valid provider URL without embedded credentials, query, or fragment. Production requires HTTPS.');
+                    $fail(AiEndpointGuard::REJECTED);
                 }
             }],
             'auto_release' => 'nullable|boolean',

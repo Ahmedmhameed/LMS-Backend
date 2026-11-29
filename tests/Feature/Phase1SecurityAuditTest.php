@@ -10,6 +10,7 @@ use App\Models\QuizAttempt;
 use App\Models\Topic;
 use App\Models\User;
 use App\Services\AI\AIGatewayService;
+use App\Services\AI\AiEndpointGuard;
 use App\Services\DTOs\GenerationOptions;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -105,6 +106,7 @@ it('denies saving an answer for a different quiz question', function () {
 });
 
 it('uses a different credential for the fallback provider or skips it when unconfigured', function (bool $fallbackConfigured) {
+    app()->instance(AiEndpointGuard::class, new AiEndpointGuard(fn (string $host) => in_array($host, ['api.openai.com', 'api.anthropic.com'], true) ? ['93.184.216.34'] : []));
     config([
         'ai.defaults.primary_model' => 'gpt-4o',
         'ai.defaults.fallback_model' => 'claude-3-haiku',

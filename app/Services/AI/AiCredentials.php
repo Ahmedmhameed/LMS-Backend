@@ -8,6 +8,8 @@ use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 class AiCredentials
 {
@@ -46,6 +48,14 @@ class AiCredentials
 
     public function store(string $field, #[\SensitiveParameter] string $value, User $admin): void
     {
+        if ($field === 'base_url') {
+            try {
+                app(AiEndpointGuard::class)->assertAllowed($value);
+            } catch (InvalidArgumentException) {
+                throw ValidationException::withMessages(['base_url' => AiEndpointGuard::REJECTED]);
+            }
+        }
+
         DB::transaction(function () use ($field, $value, $admin): void {
             $now = now();
             DB::table('settings')->upsert([[
@@ -75,7 +85,7 @@ class AiCredentials
 
         return filter_var($value, FILTER_VALIDATE_URL) !== false
             && is_array($url)
-            && in_array(strtolower($url['scheme'] ?? ''), app()->isProduction() ? ['https'] : ['http', 'https'], true)
+            && in_array(strtolower($url['scheme'] ?? ''), app()->environment('local', 'testing') ? ['http', 'https'] : ['https'], true)
             && isset($url['host'])
             && ! array_intersect(['user', 'pass', 'query', 'fragment'], array_keys($url));
     }

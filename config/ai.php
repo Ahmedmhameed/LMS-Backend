@@ -4,6 +4,8 @@ return [
 
     'api_key' => env('AI_API_KEY'),
     'base_url' => env('AI_BASE_URL'),
+    'allowed_hosts' => explode(',', (string) env('AI_ALLOWED_HOSTS', '')),
+    'allow_loopback' => (bool) env('AI_ALLOW_LOOPBACK', false),
     'env_fallback' => (bool) env('AI_ENV_FALLBACK', false),
 
     /*

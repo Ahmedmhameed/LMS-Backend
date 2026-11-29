@@ -5,6 +5,7 @@ use App\Models\Answer;
 use App\Models\Question;
 use App\Models\Topic;
 use App\Services\AI\AIGatewayService;
+use App\Services\AI\AiEndpointGuard;
 use App\Services\DTOs\GenerationOptions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
@@ -16,6 +17,7 @@ uses(TestCase::class, RefreshDatabase::class);
 
 beforeEach(function () {
     config(['services.openai.api_key' => 'test-key']);
+    app()->instance(AiEndpointGuard::class, new AiEndpointGuard(fn (string $host) => $host === 'api.openai.com' ? ['93.184.216.34'] : []));
 
     $this->gateway = new AIGatewayService(
         http: app(Factory::class),

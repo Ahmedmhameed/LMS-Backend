@@ -7,7 +7,9 @@ use App\Models\Question;
 use App\Models\Topic;
 use App\Services\DTOs\AIGradingResult;
 use App\Services\DTOs\GenerationOptions;
+use GuzzleHttp\Handler\CurlHandler;
 use Illuminate\Http\Client\Factory;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -46,8 +48,7 @@ class AIGatewayService
         // Timeout in constructor is in ms, convert to seconds for Guzzle HTTP client timeout
         $timeoutSeconds = max(1, (int) ceil($this->timeout / 1000));
 
-        $response = $this->requestWithFallback(fn (string $modelId, string $baseUrl, #[\SensitiveParameter] string $apiKey) => $this->http->withToken($apiKey)
-            ->withoutRedirecting()
+        $response = $this->requestWithFallback(fn (string $modelId, string $baseUrl, #[\SensitiveParameter] string $apiKey) => $this->providerRequest($baseUrl, $apiKey)
             ->timeout($timeoutSeconds)
             ->post(rtrim($baseUrl, '/').'/chat/completions', [
                 'model' => $modelId,
@@ -84,8 +85,7 @@ class AIGatewayService
 
         $timeoutSeconds = max(1, (int) ceil($this->timeout / 1000));
 
-        $response = $this->requestWithFallback(fn (string $modelId, string $baseUrl, #[\SensitiveParameter] string $apiKey) => $this->http->withToken($apiKey)
-            ->withoutRedirecting()
+        $response = $this->requestWithFallback(fn (string $modelId, string $baseUrl, #[\SensitiveParameter] string $apiKey) => $this->providerRequest($baseUrl, $apiKey)
             ->timeout($timeoutSeconds)
             ->post(rtrim($baseUrl, '/').'/chat/completions', [
                 'model' => $modelId,
@@ -133,8 +133,7 @@ class AIGatewayService
         }
 
         try {
-            $response = $this->http->withToken($credentials['api_key'])
-                ->withoutRedirecting()
+            $response = $this->providerRequest($credentials['base_url'], $credentials['api_key'])
                 ->timeout(min(5, max(1, (int) ceil($this->timeout / 1000))))
                 ->get(rtrim($credentials['base_url'], '/').'/models');
             $status = $response->status();
@@ -198,6 +197,26 @@ class AIGatewayService
         }
 
         throw new RuntimeException(self::UNAVAILABLE_MESSAGE);
+    }
+
+    private function providerRequest(string $baseUrl, #[\SensitiveParameter] string $apiKey): PendingRequest
+    {
+        $target = app(AiEndpointGuard::class)->resolve($baseUrl);
+        if (! extension_loaded('curl')) {
+            throw new RuntimeException(self::UNAVAILABLE_MESSAGE);
+        }
+
+        // Use cURL directly so a proxy or alternate transport cannot bypass address pinning.
+        $options = [CURLOPT_PROXY => '', CURLOPT_FRESH_CONNECT => true, CURLOPT_FORBID_REUSE => true];
+        if (filter_var($target['host'], FILTER_VALIDATE_IP) === false) {
+            $ip = str_contains($target['ip'], ':') ? '['.$target['ip'].']' : $target['ip'];
+            $options[CURLOPT_RESOLVE] = [sprintf('%s:%d:%s', $target['host'], $target['port'], $ip)];
+        }
+
+        return $this->http->withToken($apiKey)
+            ->setHandler(new CurlHandler)
+            ->withoutRedirecting()
+            ->withOptions(['proxy' => '', 'curl' => $options]);
     }
 
     private function ensureSuccessful(Response $response): void
