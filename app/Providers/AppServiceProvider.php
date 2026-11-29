@@ -3,9 +3,11 @@
 namespace App\Providers;
 
 use App\Models\Answer;
+use App\Models\AssignmentSubmissionFile;
 use App\Models\Setting;
 use App\Models\Submission;
 use App\Models\User;
+use App\Policies\SubmissionFilePolicy;
 use App\Services\AI\AIGatewayService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Client\Factory;
@@ -45,6 +47,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::policy(AssignmentSubmissionFile::class, SubmissionFilePolicy::class);
         Gate::define('admin', fn (User $user): bool => $user->hasRole('admin'));
 
         Route::model('submission', Submission::class);

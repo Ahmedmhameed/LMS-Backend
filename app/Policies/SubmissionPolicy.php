@@ -10,7 +10,7 @@ use Illuminate\Auth\Access\Response;
 
 class SubmissionPolicy
 {
-    public function view(User $user, Submission $submission): bool
+    public function view(User $user, Submission $submission, bool $allowLiveGroupFallback = true): bool
     {
         if ($user->hasRole('admin')) {
             return true;
@@ -20,7 +20,7 @@ class SubmissionPolicy
             return true;
         }
 
-        if ($this->isGroupMember($user, $submission)) {
+        if ($this->isGroupMember($user, $submission, $allowLiveGroupFallback)) {
             return true;
         }
 
@@ -82,7 +82,7 @@ class SubmissionPolicy
         return $submission->status === SubmissionStatus::InProgress;
     }
 
-    protected function isGroupMember(User $user, Submission $submission): bool
+    protected function isGroupMember(User $user, Submission $submission, bool $allowLiveGroupFallback = true): bool
     {
         if (! $submission->assignment->is_group_assignment && ! $submission->group_id) {
             return false;
@@ -93,7 +93,7 @@ class SubmissionPolicy
             return in_array($user->id, $snapshot['member_ids']);
         }
 
-        if ($submission->group) {
+        if ($allowLiveGroupFallback && $submission->group) {
             return $submission->group->members()->where('users.id', $user->id)->exists();
         }
 

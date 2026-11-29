@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\AssignmentSubmissionFile;
 use App\Models\User;
+use Illuminate\Support\Facades\Gate;
 
 class SubmissionFilePolicy
 {
@@ -16,21 +17,12 @@ class SubmissionFilePolicy
         $submission = $file->version->submission;
         $assignment = $submission->assignment;
 
-        // Teacher of the course
-        if ($user->hasRole('teacher') && $assignment->teacher_id === $user->id) {
+        if ($user->hasRole('teacher') && in_array($user->id, [$assignment->teacher_id, $assignment->course->teacher_id], true)) {
             return true;
         }
 
-        // Student owner of the submission
-        if ($submission->student_id === $user->id) {
-            return true;
-        }
-
-        // Group member if group assignment
-        if ($submission->group_id && $submission->group) {
-            return $submission->group->members()->where('users.id', $user->id)->exists();
-        }
-
-        return false;
+        return $user->hasRole('student')
+            && $assignment->course->hasActiveEnrollment($user)
+            && Gate::forUser($user)->allows('view', [$submission, false]);
     }
 }
