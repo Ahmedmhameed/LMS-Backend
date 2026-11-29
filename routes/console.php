@@ -1,5 +1,6 @@
 <?php
 
+use Database\Seeders\IsolationFixtureSeeder;
 use Database\Seeders\ShowcaseSeeder;
 use Illuminate\Foundation\Console\ClosureCommand;
 use Illuminate\Foundation\Inspiring;
@@ -118,3 +119,8 @@ Artisan::command('demo:seed {--password-file= : New private TSV file for the gen
 Artisan::command('demo:reset {--password-file= : New private TSV file for the generated credentials}', function () use ($seedShowcase) {
     return $seedShowcase($this, true, $this->input instanceof ArgvInput && $this->input->isInteractive());
 })->purpose('Reset the dedicated Demo Academy SQLite database');
+
+Artisan::command('isolation:seed {--password-file= : New private TSV file for generated credentials}', function () {
+    app(IsolationFixtureSeeder::class)->run((string) $this->option('password-file'));
+    $this->info('Isolation fixtures created. Credentials were written to the private password file.');
+})->purpose('Create cross-course authorization fixtures separately from Demo Academy');
