@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin\Exports;
 
+use App\Support\CsvCell;
 use App\Models\User;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -25,9 +26,9 @@ class UsersCsvExport
 
             foreach ($users as $user) {
                 fputcsv($handle, [
-                    $user->name,
-                    $user->email,
-                    $user->roles->pluck('name')->implode(', '),
+                    CsvCell::safe($user->name),
+                    CsvCell::safe($user->email),
+                    CsvCell::safe($user->roles->pluck('name')->implode(', ')),
                     $user->email_verified_at ? 'Verified' : 'Unverified',
                     $user->created_at->format('Y-m-d'),
                 ]);

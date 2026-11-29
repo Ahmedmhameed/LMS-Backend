@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin\Exports;
 
+use App\Support\CsvCell;
 use App\Models\Course;
 use App\Models\User;
 use App\Services\AnalyticsService;
@@ -45,7 +46,7 @@ class AnalyticsCsvExport
 
             fputcsv($handle, ['Override Rate by Course', 'AI-Graded', 'Rate %']);
             foreach ($courseOverrideRates as $row) {
-                fputcsv($handle, [$row['name'], $row['ai_graded'], $row['rate']]);
+                fputcsv($handle, [CsvCell::safe($row['name']), $row['ai_graded'], $row['rate']]);
             }
 
             fclose($handle);

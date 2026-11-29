@@ -82,3 +82,38 @@ test('analytics export preserves section order and the selected period and cours
         '"Selected Course",0,0',
     ]));
 });
+
+test('admin CSV exports neutralize formula cells and preserve normal and numeric values', function () {
+    $unsafeName = '=HYPERLINK("example")';
+    $actor = User::factory()->create(['name' => $unsafeName]);
+    User::factory()->create(['name' => 'Normal Student']);
+    Course::factory()->create(['name' => ' +Course']);
+    activity('SECURITY')->causedBy($actor)->log("\tAction");
+
+    $readCsv = function ($export): array {
+        $stream = fopen('php://temp', 'w+');
+        fwrite($stream, TestResponse::fromBaseResponse($export)->streamedContent());
+        rewind($stream);
+        $rows = [];
+        while (($row = fgetcsv($stream, escape: '')) !== false) {
+            $rows[] = $row;
+        }
+        fclose($stream);
+
+        return $rows;
+    };
+
+    $users = $readCsv(app(UsersCsvExport::class)->export([]));
+    expect(array_column($users, 0))->toContain("'".$unsafeName, 'Normal Student');
+
+    $logs = $readCsv(app(ActivityLogCsvExport::class)->export(['category' => 'SECURITY']));
+    expect(array_column($logs, 1))->toContain("'".$unsafeName);
+    expect(array_column($logs, 2))->toContain("'\tAction");
+
+    $analytics = $readCsv(app(AnalyticsCsvExport::class)->export([]));
+    expect($analytics)->toContain(["' +Course", '0', '0'], ['Total Courses', '1']);
+});
+
+test('CSV cell escaping preserves whitespace and covers all formula indicators', function (string $text) {
+    expect(\App\Support\CsvCell::safe($text))->toBe("'".$text);
+})->with(['=formula', ' +formula', '-formula', '@formula', "\ttext", " \rtext"]);

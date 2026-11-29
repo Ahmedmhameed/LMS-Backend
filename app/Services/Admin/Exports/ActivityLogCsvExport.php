@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin\Exports;
 
+use App\Support\CsvCell;
 use App\Services\ActivityLogService;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -24,11 +25,11 @@ class ActivityLogCsvExport
             foreach ($logs as $log) {
                 fputcsv($handle, [
                     $log->created_at->format('Y-m-d H:i:s'),
-                    $log->causer?->name ?? 'System',
-                    $log->description,
-                    $log->log_name,
-                    $log->subject_id ? class_basename($log->subject_type).' #'.$log->subject_id : '',
-                    json_encode($log->properties?->all() ?? []),
+                    CsvCell::safe($log->causer?->name ?? 'System'),
+                    CsvCell::safe((string) $log->description),
+                    CsvCell::safe((string) $log->log_name),
+                    CsvCell::safe($log->subject_id ? class_basename($log->subject_type).' #'.$log->subject_id : ''),
+                    CsvCell::safe((string) json_encode($log->properties?->all() ?? [])),
                 ]);
             }
 
