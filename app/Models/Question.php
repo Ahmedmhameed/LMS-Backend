@@ -60,6 +60,11 @@ class Question extends Model
             ->withCasts(['points_override' => 'float']);
     }
 
+    public function quizzes(): BelongsToMany
+    {
+        return $this->belongsToMany(Quiz::class, 'quiz_question');
+    }
+
     public function answers(): HasMany
     {
         return $this->hasMany(Answer::class);

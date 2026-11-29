@@ -431,6 +431,9 @@ Route::prefix('v1')->group(function () {
             ->middleware('role:teacher|admin')
             ->name('api.answers.override');
 
+        Route::get('ai-drafts/{draft}', [AiDraftApiController::class, 'show'])
+            ->name('api.ai-drafts.show');
+
         Route::post('ai-drafts/{draft}/approve', [AiDraftApiController::class, 'approve'])
             ->middleware('role:teacher|admin')
             ->name('api.ai-drafts.approve');
