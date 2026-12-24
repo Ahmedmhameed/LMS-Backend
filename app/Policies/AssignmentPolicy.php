@@ -4,7 +4,9 @@ namespace App\Policies;
 
 use App\Enums\AssignmentStatus;
 use App\Models\Assignment;
+use App\Models\Course;
 use App\Models\User;
+use App\Services\Assignment\AssignmentDeadlineService;
 
 class AssignmentPolicy
 {
@@ -19,16 +21,23 @@ class AssignmentPolicy
         }
 
         if ($assignment->status === AssignmentStatus::Published
-            && $assignment->course->students()->where('users.id', $user->id)->exists()) {
+            && $assignment->course->hasActiveEnrollment($user)) {
             return true;
         }
 
         return false;
     }
 
-    public function create(User $user): bool
+    public function create(User $user, Course $course): bool
     {
-        return $user->hasRole('admin') || $user->hasRole('teacher');
+        return $user->hasRole('admin') || ($user->hasRole('teacher') && $user->id === $course->teacher_id);
+    }
+
+    public function submitAttempt(User $user, Assignment $assignment): bool
+    {
+        return $user->hasRole('student')
+            && $assignment->status === AssignmentStatus::Published
+            && $assignment->course->hasActiveEnrollment($user);
     }
 
     public function viewAllForAssignment(User $user, Assignment $assignment): bool
@@ -58,9 +67,7 @@ class AssignmentPolicy
     public function createSubmission(User $user, Assignment $assignment): bool
     {
         $isEnrolled = $assignment->course
-            ->students()
-            ->where('users.id', $user->id)
-            ->exists();
+            ->hasActiveEnrollment($user);
 
         if (! $isEnrolled) {
             return false;
@@ -70,10 +77,9 @@ class AssignmentPolicy
             return false;
         }
 
-        $deadlineService = app(\App\Services\Assignment\AssignmentDeadlineService::class);
+        $deadlineService = app(AssignmentDeadlineService::class);
         $eval = $deadlineService->evaluateSubmissionTime($assignment, now(), $user);
 
         return $eval['is_allowed'];
     }
 }
-

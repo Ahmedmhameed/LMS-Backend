@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\FileStorageService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\Mime\MimeTypes;
 
 class AssignmentSubmissionService
 {
@@ -169,13 +170,18 @@ class AssignmentSubmissionService
                 throw new \InvalidArgumentException("File '{$file->getClientOriginalName()}' exceeds maximum size limit of {$maxSizeMb}MB.");
             }
 
-            if (! empty($allowedTypes)) {
-                $mime = $file->getMimeType();
-                $ext = strtolower($file->getClientOriginalExtension());
-                $isAllowed = in_array($mime, $allowedTypes) || in_array(".{$ext}", $allowedTypes) || in_array($ext, $allowedTypes);
-                if (! $isAllowed) {
-                    throw new \InvalidArgumentException("File type '{$mime}' for '{$file->getClientOriginalName()}' is not in allowed list.");
-                }
+            $mime = $file->getMimeType();
+            $extension = strtolower($file->getClientOriginalExtension());
+            if ($extension === 'doc' || $mime === 'application/msword') {
+                throw new \InvalidArgumentException('Legacy .doc files are not supported. Upload a file in an allowed format.');
+            }
+
+            $matchesAllowedExtension = $mime !== null
+                && in_array($extension, MimeTypes::getDefault()->getExtensions($mime), true)
+                && (in_array($extension, $allowedTypes, true) || in_array(".{$extension}", $allowedTypes, true));
+
+            if ($allowedTypes !== [] && ! in_array($mime, $allowedTypes, true) && ! $matchesAllowedExtension) {
+                throw new \InvalidArgumentException('The submission file content does not match an allowed file type.');
             }
         }
     }

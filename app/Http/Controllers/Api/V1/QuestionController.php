@@ -11,6 +11,7 @@ use App\Http\Resources\QuestionResource;
 use App\Models\Question;
 use App\Models\Course;
 use App\Models\Topic;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
 class QuestionController extends Controller
@@ -39,9 +40,11 @@ class QuestionController extends Controller
             }
         }
 
-        $questions = Question::whereHas('topic', function ($query) use ($course) {
-            $query->where('course_id', $course->id);
-        })->latest()->get();
+        $query = Question::with('topic')->whereHas('topic', fn ($topic) => $topic->where('course_id', $course->id));
+        if (! $request->user()->can('update', $course)) {
+            $this->limitToPublishedAssessments($query, $course, $assignmentId, $quizId);
+        }
+        $questions = $query->latest()->get();
 
         if ($hasAttachedFilter) {
             $questions->each(function ($question) use ($attachedQuestionIds) {
@@ -56,7 +59,12 @@ class QuestionController extends Controller
     {
         $this->authorize('view', $topic);
 
-        $questions = $topic->questions()
+        $query = $topic->questions()->with('topic');
+        if (! $request->user()->can('update', $topic->course)) {
+            $this->limitToPublishedAssessments($query->getQuery(), $topic->course);
+        }
+
+        $questions = $query
             ->when($request->filled('type'), fn ($q) => $q->where('type', $request->string('type')))
             ->when($request->filled('difficulty'), fn ($q) => $q->where('difficulty', $request->string('difficulty')))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
@@ -67,6 +75,24 @@ class QuestionController extends Controller
             ->withQueryString();
 
         return QuestionResource::collection($questions);
+    }
+
+    private function limitToPublishedAssessments(Builder $query, Course $course, mixed $assignmentId = null, mixed $quizId = null): void
+    {
+        $query->where(function (Builder $questions) use ($course, $assignmentId, $quizId): void {
+            if ($quizId === null || $assignmentId !== null) {
+                $questions->whereHas('assignments', fn (Builder $assignments) => $assignments
+                    ->where('assignments.course_id', $course->id)
+                    ->where('assignments.status', 'published')
+                    ->when($assignmentId !== null, fn (Builder $selected) => $selected->where('assignments.id', $assignmentId)));
+            }
+            if ($assignmentId === null) {
+                $questions->orWhereHas('quizzes', fn (Builder $quizzes) => $quizzes
+                    ->where('quizzes.course_id', $course->id)
+                    ->where('quizzes.status', 'published')
+                    ->when($quizId !== null, fn (Builder $selected) => $selected->where('quizzes.id', $quizId)));
+            }
+        });
     }
 
     public function store(StoreQuestionRequest $request, Topic $topic)

@@ -13,7 +13,7 @@ class AnnouncementPolicy
         if ($user->hasRole('admin')) return true;
         if ($user->hasRole('teacher') && $course->teacher_id === $user->id) return true;
 
-        return $course->students()->where('users.id', $user->id)->exists();
+        return $course->hasActiveEnrollment($user);
     }
 
     public function view(User $user, Announcement $announcement): bool

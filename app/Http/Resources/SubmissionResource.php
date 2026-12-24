@@ -13,6 +13,8 @@ class SubmissionResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $canViewGrade = $request->user()?->can('viewReleasedResult', $this->resource) === true;
+
         return [
             'id' => $this->id,
             'assignment_id' => $this->assignment_id,
@@ -34,7 +36,7 @@ class SubmissionResource extends JsonResource
             ]),
             'status' => $this->status->value,
             'submitted_at' => $this->submitted_at?->toIso8601String(),
-            'total_score' => $this->whenLoaded('answers', fn () => $this->answers->sum(fn ($answer) => $answer->final_score ?? 0)),
+            'total_score' => $this->when($canViewGrade && $this->relationLoaded('answers'), fn () => $this->answers->sum(fn ($answer) => $answer->final_score ?? 0)),
 
             'answers_pending_ai' => $this->whenLoaded('answers', fn () => $this->answers->filter(fn ($a) => $a->final_score === null && ($a->question?->type->requiresAiGrading() ?? true))->count()),
             'answers' => $this->whenLoaded('answers', fn () => AnswerResource::collection($this->answers)),

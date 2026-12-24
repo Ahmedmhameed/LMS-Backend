@@ -3,9 +3,11 @@
 namespace App\Providers;
 
 use App\Models\Answer;
+use App\Models\AssignmentSubmissionFile;
 use App\Models\Setting;
 use App\Models\Submission;
 use App\Models\User;
+use App\Policies\SubmissionFilePolicy;
 use App\Services\AI\AIGatewayService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Client\Factory;
@@ -26,12 +28,10 @@ class AppServiceProvider extends ServiceProvider
             $primary = Setting::get('ai.primary_model', config('ai.defaults.primary_model'));
             $fallback = Setting::get('ai.fallback_model', config('ai.defaults.fallback_model'));
             $provider = config("ai.models.$primary.provider", 'openai');
-            $apiKey = (string) config("services.{$provider}.api_key", '');
 
             return new AIGatewayService(
                 http: app(Factory::class),
                 provider: $provider,
-                apiKey: $apiKey,
                 primaryModel: $primary,
                 fallbackModel: $fallback,
                 timeout: (int) Setting::get('ai.timeout_ms', config('ai.defaults.timeout_ms')),
@@ -47,6 +47,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::policy(AssignmentSubmissionFile::class, SubmissionFilePolicy::class);
         Gate::define('admin', fn (User $user): bool => $user->hasRole('admin'));
 
         Route::model('submission', Submission::class);
@@ -59,5 +60,11 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('ai-grade', function (Request $request) {
             return Limit::perMinute(30)->by($request->user()?->id ?: $request->ip());
         });
+
+        foreach (['uploads' => 10, 'imports' => 10, 'exports' => 5, 'extract' => 5] as $name => $attempts) {
+            RateLimiter::for($name, function (Request $request) use ($attempts) {
+                return Limit::perMinute($attempts)->by($request->user()?->id ?: $request->ip());
+            });
+        }
     }
 }

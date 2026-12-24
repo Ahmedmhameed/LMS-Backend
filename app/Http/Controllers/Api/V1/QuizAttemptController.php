@@ -50,7 +50,7 @@ class QuizAttemptController extends Controller
 
     public function saveAnswer(SaveQuizAnswerRequest $request, QuizAttempt $attempt, Question $question): JsonResponse
     {
-        $this->authorize('update', $attempt);
+        $this->authorize('saveAnswer', [$attempt, $question]);
 
         $answer = $this->quizAttemptService->saveAnswer(
             $attempt,

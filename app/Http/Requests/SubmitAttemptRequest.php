@@ -12,7 +12,7 @@ class SubmitAttemptRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        return $this->user()->can('submitAttempt', $this->route('assignment'));
     }
 
     /**

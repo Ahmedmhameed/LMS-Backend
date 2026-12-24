@@ -4,13 +4,16 @@ namespace App\Services\Curriculum;
 
 use App\Exceptions\CurriculumExtractionException;
 use Illuminate\Http\UploadedFile;
+use Smalot\PdfParser\Config;
 use Smalot\PdfParser\Parser;
+use Symfony\Component\Process\ExecutableFinder;
+use Symfony\Component\Process\Process;
 
 class CurriculumExtractionService
 {
     private const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
-    private const MAX_PAGES = 100;
+    private const MAX_DOCX_XML_BYTES = 5 * 1024 * 1024;
 
     public function extractText(UploadedFile $file): string
     {
@@ -24,7 +27,11 @@ class CurriculumExtractionService
             return $this->extractFromPdf($file);
         }
 
-        if (in_array($extension, ['docx', 'doc'])) {
+        if ($extension === 'doc') {
+            throw new CurriculumExtractionException('Legacy .doc files are not supported.');
+        }
+
+        if ($extension === 'docx') {
             return $this->extractFromDocx($file);
         }
 
@@ -35,18 +42,22 @@ class CurriculumExtractionService
     {
         $path = $file->getRealPath();
 
+        $maxPages = max(1, (int) config('curriculum.max_pdf_pages'));
+        $pageCount = $this->pdfMetadataPageCount($path);
+        if ($pageCount !== null) {
+            $this->checkPdfPageLimit($pageCount, $maxPages);
+        }
+
         try {
-            $parser = new Parser;
-            $pdf = $parser->parseFile($path);
+            $config = new Config;
+            $config->setRetainImageContent(false);
+            $config->setDecodeMemoryLimit(self::MAX_FILE_SIZE);
+            $pages = (new Parser(config: $config))->parseFile($path)->getPages();
         } catch (\Throwable $e) {
-            throw new CurriculumExtractionException('Unable to parse PDF: '.$e->getMessage(), previous: $e);
+            throw new CurriculumExtractionException('Unable to parse the curriculum PDF.', previous: $e);
         }
 
-        $pages = $pdf->getPages();
-
-        if (count($pages) > self::MAX_PAGES) {
-            throw new CurriculumExtractionException('PDF exceeds the maximum allowed page count of '.self::MAX_PAGES.'.');
-        }
+        $this->checkPdfPageLimit(count($pages), $maxPages);
 
         $text = '';
 
@@ -63,35 +74,101 @@ class CurriculumExtractionService
         return $text;
     }
 
-    private function extractFromDocx(UploadedFile $file): string
+    private function pdfMetadataPageCount(string $path): ?int
     {
-        $path = $file->getRealPath();
-
-        $zip = new \ZipArchive;
-
-        if ($zip->open($path) === true) {
-            $content = $zip->getFromName('word/document.xml');
-            $zip->close();
-
-            if ($content !== false) {
-                $xml = simplexml_load_string($content);
-                if ($xml !== false) {
-                    $xml->registerXPathNamespace('w', 'http://schemas.openxmlformats.org/wordprocessingml/2006/main');
-                    $textElements = $xml->xpath('//w:t');
-                    if (! empty($textElements)) {
-                        $strings = array_map(fn ($el) => (string) $el, $textElements);
-                        return trim(implode(' ', $strings));
-                    }
-
-                    $body = $xml->xpath('//w:body')[0] ?? null;
-                    if ($body !== null) {
-                        return $this->extractTextFromXml($body);
-                    }
-                }
-            }
+        $pdfinfo = (new ExecutableFinder)->find('pdfinfo');
+        if ($pdfinfo === null) {
+            return null;
         }
 
-        return '';
+        try {
+            $process = new Process([$pdfinfo, $path], env: ['LC_ALL' => 'C'], timeout: 10);
+            $process->run();
+        } catch (\RuntimeException $e) {
+            throw new CurriculumExtractionException('Unable to parse the curriculum PDF.', previous: $e);
+        }
+
+        return $process->isSuccessful() && preg_match('/^Pages:\s+(\d+)$/m', $process->getOutput(), $matches)
+            ? (int) $matches[1]
+            : null;
+    }
+
+    private function checkPdfPageLimit(int $pages, int $maxPages): void
+    {
+        if ($pages > $maxPages) {
+            throw new CurriculumExtractionException('PDF exceeds the maximum allowed page count of '.$maxPages.'.');
+        }
+    }
+
+    private function extractFromDocx(UploadedFile $file): string
+    {
+        $zip = new \ZipArchive;
+        if ($zip->open($file->getRealPath()) !== true) {
+            return '';
+        }
+
+        try {
+            $documentIndex = $zip->locateName('word/document.xml');
+            if ($documentIndex === false) {
+                return '';
+            }
+
+            $xmlLimit = max(1, (int) config('curriculum.max_docx_xml_bytes', self::MAX_DOCX_XML_BYTES));
+            $archiveLimit = max(1, (int) config('curriculum.max_docx_uncompressed_bytes'));
+            $totalBytes = 0;
+            for ($index = 0; $index < $zip->numFiles; $index++) {
+                $entry = $zip->statIndex($index);
+                if ($entry === false) {
+                    throw new CurriculumExtractionException('Unable to inspect the curriculum DOCX.');
+                }
+                if ($index === $documentIndex && $entry['size'] > $xmlLimit) {
+                    throw new CurriculumExtractionException('DOCX document XML exceeds the maximum allowed size.');
+                }
+                if ($entry['size'] > $archiveLimit - $totalBytes) {
+                    throw new CurriculumExtractionException('DOCX exceeds the maximum allowed uncompressed size.');
+                }
+                $totalBytes += $entry['size'];
+            }
+
+            $stream = $zip->getStreamIndex($documentIndex);
+            if ($stream === false) {
+                return '';
+            }
+            try {
+                $content = stream_get_contents($stream, $xmlLimit + 1);
+            } finally {
+                fclose($stream);
+            }
+        } finally {
+            $zip->close();
+        }
+
+        if ($content === false) {
+            return '';
+        }
+        if (strlen($content) > $xmlLimit) {
+            throw new CurriculumExtractionException('DOCX document XML exceeds the maximum allowed size.');
+        }
+
+        // Never load external DTDs, substitute entities, or relax libxml's parser limits.
+        $document = new \DOMDocument;
+        if (! @$document->loadXML($content, LIBXML_NONET) || $document->doctype !== null) {
+            throw new CurriculumExtractionException('Unable to parse the curriculum DOCX.');
+        }
+
+        $xml = simplexml_import_dom($document);
+        if ($xml === null) {
+            return '';
+        }
+        $xml->registerXPathNamespace('w', 'http://schemas.openxmlformats.org/wordprocessingml/2006/main');
+        $textElements = $xml->xpath('//w:t');
+        if (! empty($textElements)) {
+            return trim(implode(' ', array_map(fn ($el) => (string) $el, $textElements)));
+        }
+
+        $body = ($xml->xpath('//w:body') ?: [])[0] ?? null;
+
+        return $body === null ? '' : $this->extractTextFromXml($body);
     }
 
     private function extractTextFromXml(\SimpleXMLElement $element): string

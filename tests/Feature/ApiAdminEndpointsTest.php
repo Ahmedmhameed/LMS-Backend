@@ -62,7 +62,8 @@ class ApiAdminEndpointsTest extends TestCase
         foreach ([$teacher, $other] as $user) {
             $this->actingAs($user, 'sanctum');
 
-            $this->getJson('/api/v1/admin/users')->assertStatus(403);
+            $this->getJson('/api/v1/admin/users')->assertForbidden();
+            $this->getJson('/api/v1/admin/users?search=learner')->assertForbidden();
             $this->getJson("/api/v1/admin/users/{$target->id}")->assertStatus(403);
             $this->putJson("/api/v1/admin/users/{$target->id}", ['name' => 'x', 'email' => 'x@y.z'])->assertStatus(403);
             $this->deleteJson("/api/v1/admin/users/{$target->id}")->assertStatus(403);
@@ -70,6 +71,82 @@ class ApiAdminEndpointsTest extends TestCase
             $this->putJson('/api/v1/admin/ai-settings', [])->assertStatus(403);
             $this->getJson('/api/v1/admin/analytics')->assertStatus(403);
             $this->getJson('/api/v1/admin/activity-log')->assertStatus(403);
+        }
+    }
+
+    public function test_admin_can_search_users_by_name_or_email_without_respecting_case(): void
+    {
+        $this->actingAs($this->admin(), 'sanctum');
+        $match = User::factory()->create(['name' => 'Maya Learner', 'email' => 'unique+school@example.test'])->syncRoles('student');
+        User::factory()->unverified()->create(['name' => 'Maya Unverified'])->syncRoles('student');
+        User::factory()->create(['name' => 'Maya Teacher'])->syncRoles('teacher');
+
+        foreach (['maya', 'unique+school', 'MAYA', 'UNIQUE+SCHOOL'] as $search) {
+            $query = http_build_query(['search' => $search, 'role' => 'student', 'status' => 'verified']);
+
+            $this->getJson('/api/v1/admin/users?'.$query)
+                ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $match->id);
+        }
+
+        $this->getJson('/api/v1/admin/users?search=%25')
+            ->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_admin_user_search_rejects_terms_over_one_hundred_characters(): void
+    {
+        $this->actingAs($this->admin(), 'sanctum');
+
+        $this->getJson('/api/v1/admin/users?search='.str_repeat('a', 101))
+            ->assertUnprocessable()->assertJsonValidationErrors('search');
+    }
+
+    public function test_non_admins_cannot_download_admin_exports(): void
+    {
+        foreach (['users', 'activity-log', 'analytics'] as $resource) {
+            $this->getJson("/api/v1/admin/{$resource}/export")->assertUnauthorized();
+        }
+
+        foreach ([$this->teacher(), User::factory()->create()->syncRoles('student')] as $user) {
+            $this->actingAs($user, 'sanctum');
+
+            foreach (['users', 'activity-log', 'analytics'] as $resource) {
+                $this->getJson("/api/v1/admin/{$resource}/export")->assertForbidden();
+            }
+        }
+    }
+
+    public function test_admin_exports_keep_csv_columns_and_filters(): void
+    {
+        $admin = $this->admin();
+        User::factory()->create(['name' => 'Included Student', 'created_at' => '2026-01-10'])->syncRoles('student');
+        User::factory()->unverified()->create(['name' => 'Excluded Student', 'created_at' => '2026-01-10'])->syncRoles('student');
+        User::factory()->create(['name' => 'Excluded Date', 'created_at' => '2026-01-12'])->syncRoles('student');
+        User::factory()->create(['name' => 'Excluded Role', 'created_at' => '2026-01-10'])->syncRoles('teacher');
+        User::factory()->create(['name' => 'Excluded Search', 'created_at' => '2026-01-10'])->syncRoles('student');
+        activity('SECURITY')->log('included login');
+        activity('CONTENT')->log('excluded login category');
+        activity('SECURITY')->log('excluded action');
+        $course = Course::factory()->create();
+
+        $cases = [
+            ['users', 'role=student&status=verified&search=included&from=2026-01-10&to=2026-01-10', 'Name,Email,Roles,Status,Joined', ['Included Student']],
+            ['activity-log', 'range=7d&category=SECURITY&action=login', 'Timestamp,Actor,Action,Category,Target,Properties', ['included login']],
+            ['analytics', "range=custom&from=2026-01-10&to=2026-01-11&course={$course->id}", 'Metric,Value', ['2026-01-10 to 2026-01-11', "Course,{$course->id}\n", '"AI Calls by Day",Count', '"Override Rate by Course",AI-Graded,"Rate %"']],
+        ];
+
+        foreach ($cases as [$resource, $query, $header, $included]) {
+            $file = $resource.'-'.now()->toDateString().'.csv';
+            $csv = $this->actingAs($admin, 'sanctum')
+                ->get("/api/v1/admin/{$resource}/export?{$query}")
+                ->assertOk()->assertHeader('Content-Type', 'text/csv; charset=utf-8')->assertDownload($file)
+                ->streamedContent();
+
+            $this->assertStringStartsWith($header."\n", $csv);
+            $this->assertStringNotContainsString('excluded', strtolower($csv));
+
+            foreach ($included as $value) {
+                $this->assertStringContainsString($value, $csv);
+            }
         }
     }
 

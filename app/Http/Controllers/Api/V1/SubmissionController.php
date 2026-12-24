@@ -108,13 +108,7 @@ class SubmissionController extends Controller
 
     public function results(Request $request, Submission $submission)
     {
-        $user = $request->user();
-
-        $this->authorize('view', $submission);
-
-        if ($user->hasRole('student') && $submission->status->value !== 'released' && $submission->status !== 'released') {
-            abort(403, 'Results have not been released yet.');
-        }
+        $this->authorize('viewReleasedResult', $submission);
 
         $submission->load(['answers.question', 'activeVersion.files']);
 

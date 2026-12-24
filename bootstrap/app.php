@@ -8,11 +8,13 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
-use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -22,6 +24,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->trimStrings(except: ['api_key']);
+        $middleware->redirectGuestsTo(fn (Request $request): ?string => $request->is('api/*') ? null : rtrim((string) config('app.frontend_url'), '/').'/login');
+
         $middleware->alias([
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
@@ -32,11 +37,34 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['api_key']);
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*'),
+            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
 
         $exceptions->render(function (Throwable $e, Request $request) {
+            $status = $e instanceof HttpExceptionInterface ? $e->getStatusCode() : null;
+            $isServerError = $status !== null
+                ? $status >= 500
+                : ! ($e instanceof ValidationException
+                    || $e instanceof AuthenticationException
+                    || $e instanceof AuthorizationException
+                    || $e instanceof ModelNotFoundException);
+
+            if ($isServerError) {
+                $reference = (string) Str::uuid();
+                Log::error('Request failed.', ['reference' => $reference, 'exception' => $e]);
+
+                if ($request->is('api/*') || $request->expectsJson()) {
+                    return response()->json([
+                        'message' => 'Server Error.',
+                        'reference' => $reference,
+                    ], $status ?? 500);
+                }
+
+                return response("Server Error. Reference: {$reference}", $status ?? 500);
+            }
+
             if (! $request->is('api/*')) {
                 return null;
             }
@@ -60,20 +88,18 @@ return Application::configure(basePath: dirname(__DIR__))
                 ], 403);
             }
 
-            if ($e instanceof ModelNotFoundException) {
+            if ($e instanceof ModelNotFoundException || $status === 404) {
                 return response()->json([
                     'message' => 'Not Found.',
                 ], 404);
             }
 
-            if ($e instanceof HttpException) {
+            if ($e instanceof HttpExceptionInterface) {
                 return response()->json([
                     'message' => $e->getMessage() ?: 'Error.',
-                ], $e->getStatusCode());
+                ], $status, $e->getHeaders());
             }
 
-            return response()->json([
-                'message' => $e->getMessage() ?: 'Server Error.',
-            ], 500);
+            return null;
         });
     })->create();

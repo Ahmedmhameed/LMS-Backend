@@ -31,6 +31,7 @@ class Phase9CourseEnrollmentTest extends TestCase
         $student = User::factory()->create()->syncRoles('student');
         $course = Course::factory()->create([
             'teacher_id' => $teacher->id,
+            'status' => 'published',
             'enrollment_mode' => CourseEnrollmentMode::AUTO_ACCEPT,
             'visibility' => CourseVisibility::PUBLIC,
         ]);
@@ -53,6 +54,7 @@ class Phase9CourseEnrollmentTest extends TestCase
         $student = User::factory()->create()->syncRoles('student');
         $course = Course::factory()->create([
             'teacher_id' => $teacher->id,
+            'status' => 'published',
             'enrollment_mode' => CourseEnrollmentMode::APPROVAL_REQUIRED,
             'visibility' => CourseVisibility::PUBLIC,
         ]);
@@ -73,6 +75,7 @@ class Phase9CourseEnrollmentTest extends TestCase
         $student = User::factory()->create()->syncRoles('student');
         $course = Course::factory()->create([
             'teacher_id' => $teacher->id,
+            'status' => 'published',
             'enrollment_mode' => CourseEnrollmentMode::CODE_ONLY,
             'visibility' => CourseVisibility::PUBLIC,
         ]);
@@ -92,6 +95,7 @@ class Phase9CourseEnrollmentTest extends TestCase
         $student = User::factory()->create()->syncRoles('student');
         $course = Course::factory()->create([
             'teacher_id' => $teacher->id,
+            'status' => 'published',
             'enrollment_mode' => CourseEnrollmentMode::AUTO_ACCEPT,
         ]);
 
@@ -101,6 +105,29 @@ class Phase9CourseEnrollmentTest extends TestCase
 
         $response->assertStatus(200);
         $this->assertEquals(1, DB::table('course_user')->where('course_id', $course->id)->where('user_id', $student->id)->count());
+    }
+
+    public function test_direct_join_rejects_hidden_draft_and_archived_courses(): void
+    {
+        $teacher = User::factory()->create()->syncRoles('teacher');
+        $student = User::factory()->create()->syncRoles('student');
+        $this->actingAs($student);
+
+        foreach ([
+            ['visibility' => CourseVisibility::HIDDEN],
+            ['status' => 'draft'],
+            ['status' => 'archived'],
+        ] as $restrictions) {
+            $course = Course::factory()->create($restrictions + [
+                'teacher_id' => $teacher->id,
+                'status' => 'published',
+                'visibility' => CourseVisibility::PUBLIC,
+                'enrollment_mode' => CourseEnrollmentMode::AUTO_ACCEPT,
+            ]);
+
+            $this->postJson("/api/v1/courses/{$course->id}/join")->assertForbidden();
+            $this->assertDatabaseMissing('course_user', ['course_id' => $course->id, 'user_id' => $student->id]);
+        }
     }
 
     public function test_hidden_courses_are_not_discoverable_for_students()

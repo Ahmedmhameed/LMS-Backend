@@ -35,7 +35,7 @@ class ActivityLogService
      * Supports a category filter plus optional free-text action/actor/target
      * filters, returning a paginated set of real activity_log rows.
      */
-    public function query(array $query, int $perPage = 15)
+    public function query(array $query, int $perPage = 15, bool $includeCredentialEvents = true)
     {
         [$from, $to] = $this->resolveRange($query);
 
@@ -46,14 +46,24 @@ class ActivityLogService
 
         $logs = Activity::query()
             ->with(['causer', 'subject'])
+            ->when(! $includeCredentialEvents, fn ($logs) => $logs->where(
+                fn ($events) => $events->whereNull('event')
+                    ->orWhereNotIn('event', ['ai_credentials.updated', 'ai_credentials.deleted'])
+            ))
             ->when($from, fn ($q) => $q->where('created_at', '>=', $from))
             ->when($to, fn ($q) => $q->where('created_at', '<=', $to))
             ->when($category, fn ($q) => $q->where('log_name', $category))
             ->when($action, fn ($q) => $q->where('description', 'LIKE', "%{$action}%"))
             ->when($actor, function ($q) use ($actor) {
-                $q->where(function ($q) use ($actor) {
-                    $q->whereHasMorph('causer', [User::class => fn ($q) => $q->where('name', 'LIKE', "%{$actor}%")])
-                        ->orWhereNull('causer_id');
+                $q->whereHasMorph('causer', User::class, function ($users) use ($actor) {
+                    $users->where(function ($matches) use ($actor) {
+                        $matches->where('name', 'LIKE', "%{$actor}%")
+                            ->orWhere('email', 'LIKE', "%{$actor}%");
+
+                        if (ctype_digit((string) $actor)) {
+                            $matches->orWhere($matches->getModel()->getQualifiedKeyName(), $actor);
+                        }
+                    });
                 });
             })
             ->when($target, function ($q) use ($target) {

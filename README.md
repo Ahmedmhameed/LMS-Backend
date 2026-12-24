@@ -1,6 +1,6 @@
 # AI-Powered Question & Answer Evaluation System
 
-A Laravel 13 (Blade) web application that lets teachers create questions, lets
+A Laravel 13 API for the React application that lets teachers create questions, lets
 students answer them, and uses AI to automatically grade student answers and
 to generate new questions from a given curriculum.
 
@@ -121,27 +121,8 @@ assigned independently of the three broad roles above.
 
 ## 6. High-Level Architecture
 
-```
- ┌────────────┐        ┌──────────────────┐        ┌───────────────┐
- │  Browser   │  HTTP  │  Laravel App      │  Queue │  Queue Worker  │
- │  (Blade +  │◄──────►│  (Controllers,    │───────►│  (grading &    │
- │  Alpine/JS)│        │   Livewire, Views)│        │   generation   │
- └────────────┘        └──────────────────┘        │   jobs)        │
-                               │  │                  └───────┬───────┘
-                               │  │ Eloquent                 │
-                               ▼  ▼                           ▼
-                        ┌────────────┐              ┌──────────────────┐
-                        │  MySQL/    │              │  AI Provider API  │
-                        │  Postgres  │              │  (e.g. OpenAI/    │
-                        └────────────┘              │  Anthropic API)   │
-                                                      └──────────────────┘
-```
+The React client in LMS Front calls the Laravel API over HTTP. Controllers use services and Eloquent to read and update learning records. Background workers process grading and generation jobs.
 
-Key architectural decisions:
-
-- **Blade** for all views (server-rendered), with **Livewire** used for
-  interactive pieces (question review queue, live grading dashboard) so we
-  avoid building a separate SPA/API frontend.
 - **Queues** (`database` driver to start, upgradeable to Redis) handle all
   AI calls asynchronously — grading and question generation never block the
   request/response cycle, since LLM calls can take several seconds.
@@ -158,10 +139,10 @@ Key architectural decisions:
 | Layer | Choice |
 |---|---|
 | Framework | Laravel 13 |
-| Views | Blade templates + Livewire (for reactive components) + Alpine.js (light client interactivity) |
+| Views | React SPA in LMS Front |
 | Styling | Tailwind CSS |
 | Database |  PostgreSQL |
-| Auth | Laravel's fortyfiy |
+| Auth | Sanctum bearer tokens |
 | Authorization | spatie/laravel-permission |
 | Queue | Laravel Queues |
 | AI Provider | Configurable — OpenAI or Anthropic API via HTTP client |
@@ -214,6 +195,14 @@ for later fine-tuning/quality review)*
 ## 9. AI Integration Design
 
 ### 9.1 AI Gateway Service
+
+Set `AI_ALLOWED_HOSTS` to a comma-separated list of exact provider hostnames, such as
+`api.openai.com,api.anthropic.com`. If the list is empty, public unicast
+destinations are eligible. Every resolved A and AAAA address must pass the
+destination check before the gateway pins a validated address for the request.
+Provider URLs require HTTPS outside local and testing environments. Loopback
+requires `AI_ALLOW_LOOPBACK=true` and is available only in those environments.
+
 A single `App\Services\AI\AIGatewayService` class exposes two methods:
 
 - `generateQuestions(Topic $topic, array $options): array`
@@ -286,15 +275,12 @@ immediately gradable by the same AI grading pipeline.
 
 ### Phase 0 — Project Setup
 - Install Laravel 13, configure `.env`, database, and queue driver.
-- Install Breeze (Blade stack) for authentication scaffolding.
-- Install spatie/laravel-permission, spatie/laravel-activitylog, Livewire,
-  Tailwind.
-- Set up base layout (Blade layout + navigation per role).
+- Configure Sanctum authentication and role-based API access.
 
 ### Phase 1 — Core Domain (No AI Yet)
 - Migrations & models: courses, topics, questions, assignments, submissions,
   answers.
-- Teacher CRUD for courses/topics/questions (Blade + Livewire forms).
+- Teacher CRUD for courses/topics/questions via the API.
 - MCQ/True-False rule-based grading (fully functional without AI).
 - Student flow: view assignments, submit answers, see instant MCQ results.
 - Role-based access control wired up (Admin/Teacher/Student).
@@ -303,7 +289,7 @@ immediately gradable by the same AI grading pipeline.
 - Build `AIGatewayService` with a pluggable provider adapter.
 - Define and test the grading prompt + strict JSON response schema.
 - Queue job `GradeAnswerJob` triggered on short-answer/essay submission.
-- Store AI results on `answers`; build teacher review dashboard (Livewire)
+- Store AI results on `answers`; build teacher review dashboard in LMS Front
   to approve/adjust/release grades.
 - Add `ai_grading_logs` for traceability.
 
@@ -325,7 +311,7 @@ immediately gradable by the same AI grading pipeline.
   responses, provider outages → graceful fallback to manual grading).
 - Automated tests: feature tests for grading flow with a mocked AI gateway,
   unit tests for prompt builders and response parsers.
-- Accessibility/responsive pass on Blade views.
+- Accessibility/responsive pass in LMS Front.
 - Deployment prep (queue worker/supervisor config, caching, `.env`
   hardening).
 
@@ -354,3 +340,24 @@ immediately gradable by the same AI grading pipeline.
   performance.
 - Multi-language question generation and grading.
 - Fine-tuned or locally-hosted grading model to reduce per-call API cost.
+## Demo Academy showcase
+
+Use an isolated SQLite file named `moodls-demo.sqlite`. Set the absolute path in
+`DB_DATABASE`, and set `DB_CONNECTION=sqlite`, `DEMO_MODE=1`, and `MAIL_MAILER=log`.
+Configure the frontend
+URL for the demo origin. Refresh cached configuration after changing variables.
+
+Create the empty file, then run `php artisan migrate` and `php artisan demo:seed`.
+Each run generates fresh passwords, shown once on an interactive terminal. For
+non-interactive use, pass `--password-file=/private/path/demo-credentials.tsv`
+to write them once to a new file with mode `0600`. Sign in with an account
+from that output, such as `admin1@example.test`. The certificate
+number is `DEMO-ACADEMY-001`. Demo mail, including reset links, goes to local logs.
+Keep the logs private.
+
+Run `php artisan demo:reset` manually to erase and reseed the dedicated demo
+database. The same password-file option applies. There is no scheduled reset configured. The commands refuse production
+unless `DEMO_ALLOW=1` is also explicitly set. Use it only for an isolated demo.
+`GET /api/v1/health` reports application name and database connectivity.
+
+See [Moodls showcase system limits](docs/SYSTEM_LIMITS.md) before presenting the demo.

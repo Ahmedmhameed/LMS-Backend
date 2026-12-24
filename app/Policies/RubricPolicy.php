@@ -18,7 +18,7 @@ class RubricPolicy
             return true;
         }
 
-        return $course->students()->where('users.id', $user->id)->exists();
+        return $course->hasActiveEnrollment($user);
     }
 
     public function view(User $user, Rubric $rubric): bool
@@ -31,7 +31,7 @@ class RubricPolicy
             return true;
         }
 
-        return $rubric->course->students()->where('users.id', $user->id)->exists();
+        return $rubric->course->hasActiveEnrollment($user);
     }
 
     public function create(User $user, Course $course): bool

@@ -6,10 +6,11 @@ use App\Enums\AssignmentStatus;
 use App\Enums\SubmissionStatus;
 use App\Models\Submission;
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
 
 class SubmissionPolicy
 {
-    public function view(User $user, Submission $submission): bool
+    public function view(User $user, Submission $submission, bool $allowLiveGroupFallback = true): bool
     {
         if ($user->hasRole('admin')) {
             return true;
@@ -19,7 +20,7 @@ class SubmissionPolicy
             return true;
         }
 
-        if ($this->isGroupMember($user, $submission)) {
+        if ($this->isGroupMember($user, $submission, $allowLiveGroupFallback)) {
             return true;
         }
 
@@ -30,12 +31,21 @@ class SubmissionPolicy
         return false;
     }
 
+    public function viewReleasedResult(User $user, Submission $submission): Response
+    {
+        if ($this->review($user, $submission)) {
+            return Response::allow();
+        }
+
+        return $submission->status === SubmissionStatus::Released && $this->view($user, $submission)
+            ? Response::allow()
+            : Response::deny('Results have not been released yet.');
+    }
+
     public function create(User $user, Submission $submission): bool
     {
         $isEnrolled = $submission->assignment->course
-            ->students()
-            ->where('users.id', $user->id)
-            ->exists();
+            ->hasActiveEnrollment($user);
 
         if (! $isEnrolled) {
             return false;
@@ -54,7 +64,7 @@ class SubmissionPolicy
     public function submit(User $user, Submission $submission): bool
     {
         $isMember = ($user->id === $submission->student_id) || $this->isGroupMember($user, $submission);
-        if (! $isMember) {
+        if (! $isMember || ! $submission->assignment->course->hasActiveEnrollment($user)) {
             return false;
         }
 
@@ -72,7 +82,7 @@ class SubmissionPolicy
         return $submission->status === SubmissionStatus::InProgress;
     }
 
-    protected function isGroupMember(User $user, Submission $submission): bool
+    protected function isGroupMember(User $user, Submission $submission, bool $allowLiveGroupFallback = true): bool
     {
         if (! $submission->assignment->is_group_assignment && ! $submission->group_id) {
             return false;
@@ -83,7 +93,7 @@ class SubmissionPolicy
             return in_array($user->id, $snapshot['member_ids']);
         }
 
-        if ($submission->group) {
+        if ($allowLiveGroupFallback && $submission->group) {
             return $submission->group->members()->where('users.id', $user->id)->exists();
         }
 

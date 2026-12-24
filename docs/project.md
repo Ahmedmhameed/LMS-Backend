@@ -28,7 +28,7 @@ LMS Backend/
 │   ├── Events/             # Domain events: CurriculumUploaded, AnswerSubmitted, GradeReleased, AiQuestionDraftReviewed
 │   ├── Exceptions/         # Custom exceptions (e.g., CurriculumExtractionException)
 │   ├── Http/
-│   │   ├── Controllers/    # Web, API v1, Admin, Teacher controllers
+│   │   ├── Controllers/    # API v1 controllers
 │   │   ├── Middleware/      # TrackLastActivity, role middleware
 │   │   └── Requests/       # Form requests for validation
 │   ├── Jobs/               # Background jobs (reserved for future async work)
@@ -44,7 +44,6 @@ LMS Backend/
 │   │   ├── Enrollment/     # EnrollmentService
 │   │   ├── Grading/        # ObjectiveGrader, AnswerPersistence, GradeRelease, AnswerOverride
 │   │   └── DTOs/           # AIGradingResult, GenerationOptions
-│   └── View/Components/    # Reusable Blade components (UI kit)
 ├── config/
 │   ├── ai.php              # AI model catalog, defaults (primary/fallback, timeout, temperature)
 │   ├── fortify.php         # Fortify feature flags
@@ -55,12 +54,8 @@ LMS Backend/
 │   └── seeders/            # Database seeders
 ├── docs/
 │   └── project.md          # This file
-├── resources/
-│   ├── css/                # Tailwind / custom CSS
-│   ├── js/                 # Alpine.js / Vite entry
-│   └── views/              # Blade templates organized by dashboard role
 ├── routes/
-│   ├── web.php             # Server-rendered routes (Blade/Livewire)
+│   ├── web.php             # Root redirect to FRONTEND_URL
 │   ├── api.php             # JSON API v1 ( Sanctum )
 │   └── console.php         # Artisan commands
 ├── tests/
@@ -84,7 +79,7 @@ Roles and permissions are managed via **spatie/laravel-permission**. Granular ab
 | Layer                   | Choice                                                                                    |
 | ----------------------- | ----------------------------------------------------------------------------------------- |
 | Framework               | Laravel 13 (PHP 8.4)                                                                      |
-| Views                   | Blade templates + Livewire (reactive components) + Alpine.js (light client interactivity) |
+| Views                   | React application in LMS Front |
 | Styling                 | Tailwind CSS                                                                              |
 | Database                | PostgreSQL (production) / SQLite in-memory (testing)                                      |
 | Authentication          | Laravel Fortify                                                                           |
@@ -98,191 +93,12 @@ Roles and permissions are managed via **spatie/laravel-permission**. Granular ab
 
 ## Endpoints
 
-### Web Routes (Blade/Livewire)
-
-**Public**
-- `GET /` — Welcome page
-
-**Authenticated (verified)**
-- `GET /dashboard` — Main dashboard
-- `GET /profile` — View/edit profile
-- `PUT /profile` — Update profile
-- `PUT /profile/password` — Update password
-- `DELETE /profile` — Delete account
-
-**Notifications**
-- `GET /notifications` — List notifications
-- `PATCH /notifications/{notification}/read` — Mark as read
-- `PATCH /notifications/read-all` — Mark all as read
-
-**Courses**
-- `GET /courses` — List courses
-- `GET /courses/create` — Create form
-- `POST /courses` — Store course
-- `GET /courses/{course}` — Show course
-- `GET /courses/{course}/edit` — Edit form
-- `PUT /courses/{course}` — Update course
-- `DELETE /courses/{course}` — Delete course
-- `POST /courses/{course}/students` — Enroll student
-- `DELETE /courses/{course}/students/{user}` — Unenroll student
-
-**Topics**
-- `GET /courses/{course}/topics` — List topics
-- `POST /courses/{course}/topics` — Store topic
-- `GET /topics/{topic}` — Show topic
-- `GET /topics/{topic}/edit` — Edit form
-- `PUT /topics/{topic}` — Update topic
-- `DELETE /topics/{topic}` — Delete topic
-- `POST /topics/{topic}/curriculum` — Upload curriculum file
-
-**Questions**
-- `GET /topics/{topic}/questions` — List questions
-- `GET /topics/{topic}/questions/create` — Create form
-- `POST /topics/{topic}/questions` — Store question
-- `GET /questions/{question}` — Show question
-- `GET /questions/{question}/edit` — Edit form
-- `PUT /questions/{question}` — Update question
-- `DELETE /questions/{question}` — Delete question
-
-**Assignments**
-- `GET /courses/{course}/assignments` — List assignments
-- `GET /courses/{course}/assignments/create` — Create form
-- `POST /courses/{course}/assignments` — Store assignment
-- `GET /assignments/{assignment}` — Show assignment
-- `GET /assignments/{assignment}/edit` — Edit form
-- `PUT /assignments/{assignment}` — Update assignment
-- `DELETE /assignments/{assignment}` — Delete assignment
-- `POST /assignments/{assignment}/publish` — Publish assignment
-
-**Submissions**
-- `GET /assignments/{assignment}/submissions` — Submission form (create)
-- `POST /assignments/{assignment}/submissions` — Start/continue submission
-- `POST /assignments/{assignment}/submissions/submit` — Submit answers
-- `GET /submissions/{submission}/results` — View results
-
-**Gradebook**
-- `GET /assignments/{assignment}/gradebook` — Teacher gradebook view
-
-**AI Question Generation**
-- `GET /topics/{topic}/ai/generate` — AI generation form
-- `POST /topics/{topic}/ai/generate` — Trigger AI generation
-- `GET /topics/{topic}/ai/questions/review` — Review AI drafts (teacher|admin)
-- `POST /topics/{topic}/ai/questions/{draft}/approve` — Approve draft (teacher|admin)
-- `POST /topics/{topic}/ai/questions/{draft}/reject` — Reject draft (teacher|admin)
-
-**Grading Review**
-- `GET /submissions/{submission}/grade` — Review grade (teacher|admin)
-- `POST /submissions/{submission}/override` — Override AI grade (teacher|admin)
-- `POST /submissions/{submission}/release` — Release grades (teacher|admin)
-
-**Teacher Analytics**
-- `GET /teacher/analytics` — Teacher analytics dashboard (teacher|admin)
-
-**Student Routes (role:student)**
-- `GET /student/assignments` — Student assignments dashboard
-- `GET /student/grades` — Student grades and progress
-
-**Admin Routes (role:admin)**
-- `GET /admin/dashboard` — Admin dashboard
-- `GET /admin/users` — Manage users
-- `GET /admin/users/export` — Export users
-- `PUT /admin/users/{user}` — Update user
-- `DELETE /admin/users/{user}` — Delete user
-- `GET /admin/ai-settings` — View AI settings
-- `PUT /admin/ai-settings` — Update AI settings
-- `GET /admin/analytics` — System analytics
-- `GET /admin/analytics/export` — Export analytics
-- `GET /admin/activity-log` — Activity log
-- `GET /admin/activity-log/export` — Export activity log
-
-### API Routes (v1 — Sanctum)
-
-**Auth**
-- `POST /api/v1/auth/login`
-- `POST /api/v1/auth/register`
-- `POST /api/v1/auth/logout`
-- `GET /api/v1/auth/me`
-
-**Courses**
-- `GET /api/v1/courses`
-- `GET /api/v1/student/courses` (student)
-- `GET /api/v1/teacher/courses` (teacher|admin)
-- `POST /api/v1/courses`
-- `GET /api/v1/courses/{course}`
-- `PUT /api/v1/courses/{course}`
-- `DELETE /api/v1/courses/{course}`
-- `POST /api/v1/courses/{course}/students`
-- `DELETE /api/v1/courses/{course}/students/{user}`
-
-**Topics**
-- `GET /api/v1/courses/{course}/topics`
-- `POST /api/v1/courses/{course}/topics`
-- `GET /api/v1/topics/{topic}`
-- `PUT /api/v1/topics/{topic}`
-- `DELETE /api/v1/topics/{topic}`
-- `GET /api/v1/topics/{topic}/questions`
-- `POST /api/v1/topics/{topic}/questions`
-- `POST /api/v1/topics/{topic}/ai-questions/generate`
-- `GET /api/v1/topics/{topic}/ai-questions/drafts`
-- `POST /api/v1/topics/{topic}/curriculum`
-
-**Questions**
-- `GET /api/v1/questions/{question}`
-- `PUT /api/v1/questions/{question}`
-- `DELETE /api/v1/questions/{question}`
-
-**Assignments**
-- `GET /api/v1/courses/{course}/assignments`
-- `POST /api/v1/courses/{course}/assignments`
-- `GET /api/v1/assignments/{assignment}`
-- `PUT /api/v1/assignments/{assignment}`
-- `DELETE /api/v1/assignments/{assignment}`
-- `POST /api/v1/assignments/{assignment}/publish`
-- `POST /api/v1/assignments/{assignment}/questions`
-- `DELETE /api/v1/assignments/{assignment}/questions/{question}`
-- `GET /api/v1/student/assignments` (student)
-- `GET /api/v1/teacher/assignments` (teacher|admin)
-- `GET /api/v1/assignments/{assignment}/submissions` (teacher|admin)
-
-**Submissions**
-- `POST /api/v1/assignments/{assignment}/submissions` (student)
-- `GET /api/v1/student/submissions` (student)
-- `GET /api/v1/submissions/{submission}/results`
-- `GET /api/v1/submissions/{submission}/review` (teacher|admin)
-- `POST /api/v1/submissions/{submission}/submit` (student)
-- `PUT /api/v1/submissions/{submission}/answers` (student)
-- `POST /api/v1/submissions/{submission}/release` (teacher|admin)
-
-**Answers**
-- `GET /api/v1/assignments/{assignment}/submissions/{submission}/answers`
-- `GET /api/v1/assignments/{assignment}/submissions/{submission}/answers/{answer}`
-- `PUT /api/v1/assignments/{assignment}/submissions/{submission}/answers/{answer}` (teacher|admin)
-- `PUT /api/v1/answers/{answer}/override` (teacher|admin)
-
-**AI Drafts**
-- `POST /api/v1/ai-drafts/{draft}/approve` (teacher|admin)
-- `POST /api/v1/ai-drafts/{draft}/reject` (teacher|admin)
-
-**Notifications**
-- `GET /api/v1/notifications`
-
-**Analytics**
-- `GET /api/v1/analytics`
-- `GET /api/v1/admin/analytics` (admin)
-
-**Admin**
-- `GET /api/v1/admin/users` (admin)
-- `GET /api/v1/admin/users/{user}` (admin)
-- `PUT /api/v1/admin/users/{user}` (admin)
-- `DELETE /api/v1/admin/users/{user}` (admin)
-- `GET /api/v1/admin/ai-settings` (admin)
-- `PUT /api/v1/admin/ai-settings` (admin)
-- `GET /api/v1/admin/activity-log` (admin)
+The backend root redirects to `FRONTEND_URL`. See the [route inventory](api_routes_inventory.json) for the current methods, paths and middleware.
 
 ## What Is Done
 
 ### Authentication & Authorization
-- Laravel Fortify with email verification, password reset, and 2FA support.
+- Public API endpoints handle registration, sign-in and password recovery.
 - spatie/laravel-permission with three base roles: `admin`, `teacher`, `student`.
 - Route-level role middleware and policy-based authorization.
 - Sanctum API token authentication for v1 endpoints.
@@ -292,7 +108,7 @@ Roles and permissions are managed via **spatie/laravel-permission**. Granular ab
 - Teachers manage their own courses; admins can view/manage all.
 - Curriculum file upload per topic (PDF, DOCX, TXT).
 - Real PDF text extraction via `smalot/pdfparser` queued in the background.
-- Extraction status exposed in API (`TopicResource`) and teacher Blade view (`topic-detail.blade.php`).
+- Extraction status exposed in API (`TopicResource`).
 
 ### Question Bank
 - Teachers create/manual-write questions (MCQ, True/False, etc.) per topic.
@@ -319,7 +135,7 @@ Roles and permissions are managed via **spatie/laravel-permission**. Granular ab
 - spatie/activitylog tracks key actions.
 
 ### API (v1 — Sanctum)
-- Complete JSON API mirroring the web flow: courses, topics, questions, assignments, submissions, answers, AI drafts, analytics, admin endpoints.
+- Complete JSON API serving LMS Front: courses, topics, questions, assignments, submissions, answers, AI drafts, analytics, admin endpoints.
 - Role-scoped endpoints (student, teacher, admin).
 
 ## What Is Missing / Out of Scope
@@ -337,7 +153,6 @@ Roles and permissions are managed via **spatie/laravel-permission**. Granular ab
 
 ## Test Coverage
 
-- **51 total tests** (50 passing, 1 unrelated legacy failure in `Tests\Feature\ExampleTest::test_the_application_returns_a_successful_response`).
 - Feature tests cover API journeys, curriculum extraction (valid PDF, corrupted PDF, DOCX, plain text), AI draft review authorization, grade review authorization, submission flow, and analytics.
 - Unit tests cover enums and services.
 - Pest PHP is the test runner.
@@ -348,7 +163,7 @@ Roles and permissions are managed via **spatie/laravel-permission**. Granular ab
 2. `cp .env.example .env && php artisan key:generate`
 3. Configure database and AI provider keys in `.env`.
 4. `php artisan migrate --seed`
-5. `npm install && npm run build`
+5. Start the separate LMS Front application.
 6. `php artisan serve`
 
 Queue worker (production):

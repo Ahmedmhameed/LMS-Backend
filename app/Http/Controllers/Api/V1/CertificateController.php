@@ -57,7 +57,6 @@ class CertificateController extends Controller
             'issued_at' => $certificate->issued_at?->toISOString(),
             'status' => $certificate->status,
             'revoked_at' => $certificate->revoked_at?->toISOString(),
-            'revocation_reason' => $certificate->status === 'revoked' ? $certificate->revocation_reason : null,
         ]);
     }
 

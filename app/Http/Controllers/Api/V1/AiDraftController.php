@@ -19,7 +19,7 @@ class AiDraftController extends Controller
 
     public function index(Request $request, Topic $topic)
     {
-        $this->authorize('view', $topic);
+        $this->authorize('update', $topic->course);
 
         $drafts = $topic->aiQuestionDrafts()
             ->with('reviewer', 'approver')
@@ -27,6 +27,13 @@ class AiDraftController extends Controller
             ->get();
 
         return AiQuestionDraftResource::collection($drafts);
+    }
+
+    public function show(AiQuestionDraft $draft): AiQuestionDraftResource
+    {
+        $this->authorize('view', $draft);
+
+        return new AiQuestionDraftResource($draft->load('reviewer', 'approver'));
     }
 
     public function approve(ApproveAiDraftRequest $request, AiQuestionDraft $draft)

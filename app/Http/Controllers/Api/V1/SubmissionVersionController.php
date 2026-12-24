@@ -12,9 +12,7 @@ class SubmissionVersionController extends Controller
 {
     public function index(Request $request, Submission $submission): JsonResponse
     {
-        $user = $request->user();
-
-        $this->authorize('view', $submission);
+        $this->authorize('viewReleasedResult', $submission);
 
         $versions = $submission->versions()
             ->with(['files', 'rubricGrade.items'])

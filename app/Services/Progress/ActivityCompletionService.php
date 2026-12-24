@@ -110,7 +110,7 @@ class ActivityCompletionService
 
     public function calculateStudentGlobalProgress(User $student): array
     {
-        $courses = $student->enrolledCourses()->get();
+        $courses = $student->enrolledCourses()->wherePivot('status', 'active')->get();
         $totalEnrolled = $courses->count();
         $completedCoursesCount = 0;
         $totalProgressPercent = 0.0;

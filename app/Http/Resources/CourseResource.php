@@ -27,7 +27,10 @@ class CourseResource extends JsonResource
             'status' => $this->status,
             'visibility' => $this->visibility?->value,
             'enrollment_mode' => $this->enrollment_mode?->value,
-            'user_enrollment_status' => $this->user_enrollment_status ?? $this->whenPivotLoaded('course_user', fn () => $this->pivot->status),
+            'user_enrollment_status' => $this->user_enrollment_status ?? $this->whenPivotLoaded(
+                'course_user',
+                fn () => $this->resource->getRelation('pivot')->getAttribute('status'),
+            ),
             'published_at' => $this->published_at?->toISOString(),
             'archived_at' => $this->archived_at?->toISOString(),
             'certificate_enabled' => (bool) $this->certificate_enabled,

@@ -6,14 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\FormRequests\UpdateUserRequest;
 use App\Http\Resources\AdminUserResource;
 use App\Models\User;
+use App\Services\Admin\Exports\UsersCsvExport;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class UserController extends Controller
 {
     /**
      * Apply the role / status filters shared by the index listing.
-     * No free-text search, per project convention.
      */
     private function filteredUsers(Request $request): Builder
     {
@@ -37,7 +38,10 @@ class UserController extends Controller
     {
         $this->authorize('viewAny', User::class);
 
+        $search = $request->validate(['search' => ['nullable', 'string', 'max:100']])['search'] ?? null;
+
         $users = $this->filteredUsers($request)
+            ->matchingNameOrEmail($search)
             ->latest()
             ->paginate(15)
             ->withQueryString();
@@ -69,5 +73,14 @@ class UserController extends Controller
         $user->delete();
 
         return response()->noContent();
+    }
+
+    public function export(Request $request, UsersCsvExport $export): StreamedResponse
+    {
+        $this->authorize('viewAny', User::class);
+
+        $search = $request->validate(['search' => ['nullable', 'string', 'max:100']])['search'] ?? null;
+
+        return $export->export($request->query(), $search);
     }
 }

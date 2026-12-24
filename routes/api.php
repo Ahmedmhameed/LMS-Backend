@@ -26,6 +26,7 @@ use App\Http\Controllers\Api\V1\GradebookController as GradebookApiController;
 use App\Http\Controllers\Api\V1\GradeReviewController as GradeReviewApiController;
 use App\Http\Controllers\Api\V1\ModuleController as ModuleApiController;
 use App\Http\Controllers\Api\V1\NotificationController as NotificationApiController;
+use App\Http\Controllers\Api\V1\PasswordRecoveryController;
 use App\Http\Controllers\Api\V1\QuestionController as QuestionApiController;
 use App\Http\Controllers\Api\V1\QuizAttemptController as QuizAttemptApiController;
 use App\Http\Controllers\Api\V1\QuizAttemptAnswerController as QuizAttemptAnswerApiController;
@@ -48,9 +49,21 @@ use App\Http\Controllers\Api\V1\CertificateController as CertificateApiControlle
 use App\Http\Controllers\Api\V1\ProfileController as ProfileApiController;
 use App\Http\Controllers\Api\V1\BlockController as BlockApiController;
 use App\Http\Controllers\Api\V1\UserSearchController;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
+    Route::get('health', function () {
+        try {
+            DB::connection()->selectOne('SELECT 1');
+            $connected = true;
+        } catch (\Exception) {
+            $connected = false;
+        }
+
+        return response()->json(['name' => config('app.name'), 'database' => $connected], $connected ? 200 : 503);
+    })->name('api.health');
+
     Route::post('auth/login', [AuthApiController::class, 'login'])
         ->middleware('throttle:6,1')
         ->name('api.auth.login');
@@ -58,6 +71,14 @@ Route::prefix('v1')->group(function () {
     Route::post('auth/register', [AuthApiController::class, 'register'])
         ->middleware('throttle:6,1')
         ->name('api.auth.register');
+
+    Route::post('auth/forgot-password', [PasswordRecoveryController::class, 'sendLink'])
+        ->middleware('throttle:5,1,forgot-password:')
+        ->name('api.auth.forgot-password');
+
+    Route::post('auth/reset-password', [PasswordRecoveryController::class, 'reset'])
+        ->middleware('throttle:5,1,reset-password:')
+        ->name('api.auth.reset-password');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('auth/logout', [AuthApiController::class, 'logout'])
@@ -212,6 +233,7 @@ Route::prefix('v1')->group(function () {
 
             Route::post('resources', [ResourceApiController::class, 'store'])
                 ->middleware('role:teacher|admin')
+                ->middleware('throttle:uploads')
                 ->name('api.resources.store');
         });
 
@@ -236,6 +258,7 @@ Route::prefix('v1')->group(function () {
 
         Route::post('lessons/{lesson}/resources', [ResourceApiController::class, 'storeForLesson'])
             ->middleware('role:teacher|admin')
+            ->middleware('throttle:uploads')
             ->name('api.lessons.resources.store');
 
         Route::post('lessons/{lesson}/complete', [LessonApiController::class, 'complete'])
@@ -322,6 +345,7 @@ Route::prefix('v1')->group(function () {
                 ->name('api.ai-questions.drafts');
 
             Route::post('curriculum', [CurriculumUploadApiController::class, 'store'])
+                ->middleware('throttle:extract')
                 ->name('api.curriculum.store');
         });
 
@@ -410,6 +434,9 @@ Route::prefix('v1')->group(function () {
             ->middleware('role:teacher|admin')
             ->name('api.answers.override');
 
+        Route::get('ai-drafts/{draft}', [AiDraftApiController::class, 'show'])
+            ->name('api.ai-drafts.show');
+
         Route::post('ai-drafts/{draft}/approve', [AiDraftApiController::class, 'approve'])
             ->middleware('role:teacher|admin')
             ->name('api.ai-drafts.approve');
@@ -429,6 +456,10 @@ Route::prefix('v1')->group(function () {
             Route::get('users', [AdminUserApiController::class, 'index'])
                 ->name('api.admin.users.index');
 
+            Route::get('users/export', [AdminUserApiController::class, 'export'])
+                ->middleware('throttle:exports')
+                ->name('api.admin.users.export');
+
             Route::get('users/{user}', [AdminUserApiController::class, 'show'])
                 ->name('api.admin.users.show');
 
@@ -444,8 +475,24 @@ Route::prefix('v1')->group(function () {
             Route::put('ai-settings', [AdminAiSettingsApiController::class, 'update'])
                 ->name('api.admin.ai-settings.update');
 
+            Route::delete('ai-settings/{credential}', [AdminAiSettingsApiController::class, 'deleteCredential'])
+                ->whereIn('credential', ['api-key', 'base-url'])
+                ->name('api.admin.ai-settings.credentials.delete');
+
+            Route::post('ai-settings/test', [AdminAiSettingsApiController::class, 'testConnection'])
+                ->middleware('throttle:5,1')
+                ->name('api.admin.ai-settings.test');
+
+            Route::get('analytics/export', [AdminAnalyticsApiController::class, 'export'])
+                ->middleware('throttle:exports')
+                ->name('api.admin.analytics.export');
+
             Route::get('analytics', [AdminAnalyticsApiController::class, 'index'])
                 ->name('api.admin.analytics.index');
+
+            Route::get('activity-log/export', [AdminActivityLogApiController::class, 'export'])
+                ->middleware('throttle:exports')
+                ->name('api.admin.activity-log.export');
 
             Route::get('activity-log', [AdminActivityLogApiController::class, 'index'])
                 ->name('api.admin.activity-log.index');
@@ -562,18 +609,18 @@ Route::prefix('v1')->group(function () {
         Route::delete('extensions/{extension}', [AssignmentExtensionApiController::class, 'destroy'])->name('api.extensions.destroy');
 
         // Versioned Submissions & Files
-        Route::post('assignments/{assignment}/attempts', [SubmissionApiController::class, 'submitAttempt'])->name('api.assignments.attempts.store');
+        Route::post('assignments/{assignment}/attempts', [SubmissionApiController::class, 'submitAttempt'])->middleware('throttle:uploads')->name('api.assignments.attempts.store');
         Route::get('submissions/{submission}/versions', [SubmissionVersionApiController::class, 'index'])->name('api.submissions.versions.index');
         Route::get('submission-files/{file}/download', [SubmissionFileApiController::class, 'download'])->name('api.submission-files.download');
 
         // Question Bank Import/Export
-        Route::post('topics/{topic}/questions/import/preview', [QuestionImportExportApiController::class, 'previewImport'])->name('api.questions.import.preview');
-        Route::post('topics/{topic}/questions/import', [QuestionImportExportApiController::class, 'import'])->name('api.questions.import');
-        Route::get('topics/{topic}/questions/export', [QuestionImportExportApiController::class, 'export'])->name('api.questions.export');
+        Route::post('topics/{topic}/questions/import/preview', [QuestionImportExportApiController::class, 'previewImport'])->middleware('throttle:imports')->name('api.questions.import.preview');
+        Route::post('topics/{topic}/questions/import', [QuestionImportExportApiController::class, 'import'])->middleware('throttle:imports')->name('api.questions.import');
+        Route::get('topics/{topic}/questions/export', [QuestionImportExportApiController::class, 'export'])->middleware('throttle:exports')->name('api.questions.export');
 
         // Bulk CSV Enrollment
-        Route::post('courses/{course}/enrollments/import/preview', [BulkEnrollmentApiController::class, 'preview'])->name('api.enrollments.import.preview');
-        Route::post('courses/{course}/enrollments/import', [BulkEnrollmentApiController::class, 'import'])->name('api.enrollments.import');
+        Route::post('courses/{course}/enrollments/import/preview', [BulkEnrollmentApiController::class, 'preview'])->middleware('throttle:imports')->name('api.enrollments.import.preview');
+        Route::post('courses/{course}/enrollments/import', [BulkEnrollmentApiController::class, 'import'])->middleware('throttle:imports')->name('api.enrollments.import');
 
         // Notifications
         Route::get('notifications', [NotificationApiController::class, 'index'])

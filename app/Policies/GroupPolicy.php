@@ -18,7 +18,7 @@ class GroupPolicy
             return true;
         }
 
-        return $course->students()->where('users.id', $user->id)->exists();
+        return $course->hasActiveEnrollment($user);
     }
 
     public function view(User $user, Group $group): bool

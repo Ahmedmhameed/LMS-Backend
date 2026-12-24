@@ -14,13 +14,13 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Resolve backend and frontend directory paths
 if [ -d "${SCRIPT_DIR}/LMS Backend" ]; then
     BACKEND_DIR="${SCRIPT_DIR}/LMS Backend"
-    FRONTEND_DIR="${SCRIPT_DIR}/LMS Front"
+    FRONTEND_DIR="${LMS_FRONTEND_DIR:-${SCRIPT_DIR}/LMS Front}"
 elif [ -f "${SCRIPT_DIR}/artisan" ]; then
     BACKEND_DIR="${SCRIPT_DIR}"
-    FRONTEND_DIR="${SCRIPT_DIR}/../LMS Front"
+    FRONTEND_DIR="${LMS_FRONTEND_DIR:-${SCRIPT_DIR}/../LMS Front}"
 else
     BACKEND_DIR="${SCRIPT_DIR}"
-    FRONTEND_DIR="${SCRIPT_DIR}"
+    FRONTEND_DIR="${LMS_FRONTEND_DIR:-${SCRIPT_DIR}}"
 fi
 
 echo -e "${BLUE}${BOLD}====================================================${NC}"
@@ -31,14 +31,14 @@ echo -e "${BLUE}${BOLD}====================================================${NC}
 echo -e "\n${BLUE}${BOLD}[1/5] Running Backend Pest Test Suite...${NC}"
 if [ -d "${BACKEND_DIR}" ]; then
     cd "${BACKEND_DIR}"
-    ./vendor/bin/pest
+    ./vendor/bin/pest --fail-on-risky
 else
     echo -e "${RED}Backend directory not found at ${BACKEND_DIR}${NC}"
     exit 1
 fi
 
 # 2. Backend PHPStan Static Analysis
-echo -e "\n${BLUE}${BOLD}[2/5] Running Backend PHPStan Level 5 Analysis...${NC}"
+echo -e "\n${BLUE}${BOLD}[2/5] Running Backend PHPStan Analysis...${NC}"
 cd "${BACKEND_DIR}"
 ./vendor/bin/phpstan analyse
 
@@ -46,7 +46,7 @@ cd "${BACKEND_DIR}"
 echo -e "\n${BLUE}${BOLD}[3/5] Checking Frontend TypeScript Types (tsc -b)...${NC}"
 if [ -d "${FRONTEND_DIR}" ]; then
     cd "${FRONTEND_DIR}"
-    npx tsc -b
+    ./node_modules/.bin/tsc -b
 else
     echo -e "${RED}Frontend directory not found at ${FRONTEND_DIR}${NC}"
     exit 1

@@ -214,7 +214,8 @@ class Phase8AcademicLifecycleAndCertificatesTest extends TestCase
             ->assertJsonPath('is_valid', true)
             ->assertJsonPath('student_name', $this->student->name)
             ->assertJsonPath('course_name', $this->course->name)
-            ->assertJsonMissing(['student_id', 'email', 'completion_id']);
+            ->assertJsonMissing(['student_id', 'email', 'completion_id'])
+            ->assertJsonMissingPath('revocation_reason');
 
         // Download PDF as student
         $downloadResponse = $this->actingAs($this->student)
@@ -223,20 +224,28 @@ class Phase8AcademicLifecycleAndCertificatesTest extends TestCase
         $downloadResponse->assertStatus(200)
             ->assertHeader('Content-Type', 'application/pdf');
 
-        // Teacher revokes certificate
-        $this->actingAs($this->teacher)
+        $revocationResponse = $this->actingAs($this->teacher)
             ->postJson("/api/v1/certificates/{$certificate->id}/revoke", [
                 'reason' => 'Academic misconduct',
             ])
-            ->assertStatus(200)
+            ->assertOk()
             ->assertJsonPath('data.status', 'revoked');
 
-        // Public verify now returns invalid / revoked
+        $revokedAt = $revocationResponse->json('data.revoked_at');
+        $this->assertIsString($revokedAt);
+
+        $this->app['auth']->forgetGuards();
         $this->getJson("/api/v1/certificates/{$certificate->certificate_number}/verify")
-            ->assertStatus(200)
+            ->assertOk()
             ->assertJsonPath('is_valid', false)
             ->assertJsonPath('status', 'revoked')
-            ->assertJsonPath('revocation_reason', 'Academic misconduct');
+            ->assertJsonPath('revoked_at', $revokedAt)
+            ->assertJsonMissingPath('revocation_reason');
+
+        $this->actingAs($this->student)
+            ->getJson("/api/v1/certificates/{$certificate->id}")
+            ->assertOk()
+            ->assertJsonPath('data.revocation_reason', 'Academic misconduct');
 
         // Download fails after revocation
         $this->actingAs($this->student)

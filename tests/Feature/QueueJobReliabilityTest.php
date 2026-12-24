@@ -52,7 +52,7 @@ class QueueJobReliabilityTest extends TestCase
 
         $answer->refresh();
         $this->assertEquals(0, $answer->ai_score);
-        $this->assertStringContainsString('AI evaluation failed: AI Service Unreachable', $answer->ai_feedback);
+        $this->assertSame('AI evaluation failed. Please contact your teacher.', $answer->ai_feedback);
     }
 
     public function test_generate_questions_job_failed_hook_updates_topic_state(): void
@@ -64,6 +64,6 @@ class QueueJobReliabilityTest extends TestCase
 
         $topic->refresh();
         $this->assertEquals('failed', $topic->extraction_status->value);
-        $this->assertStringContainsString('AI Question Generation failed: Rate limit exceeded', $topic->extraction_error);
+        $this->assertSame('AI question generation failed. Please try again later.', $topic->extraction_error);
     }
 }

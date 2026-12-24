@@ -8,6 +8,7 @@ use App\Http\Controllers\FormRequests\UpdateModuleRequest;
 use App\Http\Resources\ModuleResource;
 use App\Models\Course;
 use App\Models\Module;
+use App\Services\Academic\CourseStructureService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -15,7 +16,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 class ModuleController extends Controller
 {
     public function __construct(
-        protected \App\Services\Academic\CourseStructureService $courseStructureService
+        protected CourseStructureService $courseStructureService
     ) {}
 
     public function index(Request $request, Course $course): AnonymousResourceCollection
@@ -25,7 +26,7 @@ class ModuleController extends Controller
         $user = $request->user();
 
         $query = $course->modules()->orderBy('order')->with([
-            'lessons' => function ($q) use ($request, $course, $user) {
+            'lessons' => function ($q) use ($course, $user) {
                 if ($user && $user->hasRole('student')) {
                     $q->withExists(['completions as is_completed' => function ($q2) use ($user) {
                         $q2->where('student_id', $user->id)->where('status', 'completed');
@@ -75,7 +76,7 @@ class ModuleController extends Controller
         $user = $request->user();
 
         return new ModuleResource($module->load([
-            'lessons' => function ($q) use ($request, $module, $user) {
+            'lessons' => function ($q) use ($module, $user) {
                 if ($user && $user->hasRole('student')) {
                     $q->withExists(['completions as is_completed' => function ($q2) use ($user) {
                         $q2->where('student_id', $user->id)->where('status', 'completed');

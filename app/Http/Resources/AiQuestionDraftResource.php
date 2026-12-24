@@ -17,7 +17,7 @@ class AiQuestionDraftResource extends JsonResource
             'id' => $this->id,
             'topic_id' => $this->topic_id,
             'review_status' => $this->review_status->value,
-            'generated_payload' => $this->generated_payload,
+            'generated_payload' => $this->when($request->user()?->can('view', $this->resource) === true, fn () => $this->generated_payload),
             'rejection_reason' => $this->rejection_reason,
             'reviewer' => $this->whenLoaded('reviewer', fn () => $this->reviewer?->name),
             'approver' => $this->whenLoaded('approver', fn () => $this->approver?->name),

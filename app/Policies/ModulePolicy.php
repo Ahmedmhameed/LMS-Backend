@@ -12,7 +12,7 @@ class ModulePolicy
     {
         return $user->hasRole('admin')
             || $user->id === $course->teacher_id
-            || $course->students()->where('users.id', $user->id)->exists();
+            || $course->hasActiveEnrollment($user);
     }
 
     public function view(User $user, Module $module): bool
@@ -23,7 +23,7 @@ class ModulePolicy
             return true;
         }
 
-        return $module->is_visible && $course->students()->where('users.id', $user->id)->exists();
+        return $module->is_visible && $course->hasActiveEnrollment($user);
     }
 
     public function create(User $user, Course $course): bool

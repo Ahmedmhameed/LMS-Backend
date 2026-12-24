@@ -38,7 +38,7 @@ class ResourcePolicy
             && $resource->status === 'published'
             && $moduleVisible
             && $lessonVisible
-            && $course->students()->where('users.id', $user->id)->exists();
+            && $course->hasActiveEnrollment($user);
     }
 
     public function create(User $user, Resource $resource): bool

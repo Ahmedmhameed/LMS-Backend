@@ -14,7 +14,7 @@ class LessonPolicy
 
         return $user->hasRole('admin')
             || $user->id === $course->teacher_id
-            || $course->students()->where('users.id', $user->id)->exists();
+            || $course->hasActiveEnrollment($user);
     }
 
     public function view(User $user, Lesson $lesson): bool
@@ -30,7 +30,7 @@ class LessonPolicy
             && $lesson->status === 'published'
             && $module->is_visible
             && $module->status === 'published'
-            && $course->students()->where('users.id', $user->id)->exists();
+            && $course->hasActiveEnrollment($user);
     }
 
     public function create(User $user, Module $module): bool

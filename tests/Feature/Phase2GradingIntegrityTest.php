@@ -115,7 +115,7 @@ class Phase2GradingIntegrityTest extends TestCase
             'final_score' => null,
         ]);
 
-        $resource = (new \App\Http\Resources\AnswerResource($answer))->toArray(request());
+        $resource = (new \App\Http\Resources\AnswerResource($answer))->resolve((clone request())->setUserResolver(fn () => $teacher));
 
         $this->assertEquals(9, $resource['score']);
     }

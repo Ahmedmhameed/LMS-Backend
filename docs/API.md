@@ -1,4 +1,4 @@
-# LMS Backend Backend API Specification
+# LMS Backend API Specification
 
 This document is the definitive API specification for the `LMS Backend` Laravel backend service. It is designed **exclusively for frontend developers**, enabling complete frontend integration without inspecting backend PHP source code.
 
@@ -42,6 +42,8 @@ This document is the definitive API specification for the `LMS Backend` Laravel 
 - **Supported Content-Type**: `application/json` (except file uploads which require `multipart/form-data`)
 - **Authentication Mechanism**: Bearer Token Authentication (Laravel Sanctum plain-text API tokens).
 - **Date/Time Standard**: ISO 8601 UTC strings (e.g., `2026-09-08T14:30:00.000000Z` or `2026-09-08T14:30:00+00:00`).
+
+Browser requests use bearer tokens. Set `FRONTEND_URL` to the SPA origin or set `CORS_ALLOWED_ORIGINS` to an explicit comma-separated list of allowed origins. Only matching origins receive a cross-origin response header.
 
 ### Common Required Headers
 
@@ -138,10 +140,15 @@ Authentication is token-based. Requests to protected routes must supply `Authori
 
 ## 3. Complete Endpoint Inventory
 
-Every single API route registered in the backend (`61` routes total) is inventoried and documented:
+The [generated route list](api_routes_inventory.json) includes every registered application route, its HTTP methods and middleware. The table below describes commonly used API endpoints.
 
 | Method | Endpoint | Auth | Role / Permission | Purpose |
 | :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/auth/forgot-password` | No | Public | Request a reset link with an email address. A valid address receives the same acknowledgement regardless of registration. |
+| `POST` | `/api/v1/auth/reset-password` | No | Public | Submit token, email, password and password_confirmation. Success revokes existing tokens. An invalid or expired link returns 422. |
+| `GET` | `/api/v1/admin/users/export` | Yes | Admin | Download users as CSV with the export filters. |
+| `GET` | `/api/v1/admin/activity-log/export` | Yes | Admin | Download activity records as CSV with the export filters. |
+| `GET` | `/api/v1/admin/analytics/export` | Yes | Admin | Download analytics as CSV with the export filters. |
 | `POST` | `/api/v1/auth/register` | No | Public | Register new user account |
 | `POST` | `/api/v1/auth/login` | No | Public | Authenticate user and acquire token |
 | `POST` | `/api/v1/auth/logout` | Yes | Any | Revoke current access token |
@@ -389,7 +396,7 @@ The backend enforces role-based authorization (`admin`, `teacher`, `student`) al
 
 ### 2. Submission State Machine
 ```text
-  [ in_progress ] ──( POST /submit )──► [ submitted ] ──( AI Grading Job )──► [ graded ] ──( POST /release )──► [ released ]
+  [ in_progress ] ──( POST /submissions/{submission}/submit )──► [ submitted ] ──( AI Grading Job )──► [ graded ] ──( POST /submissions/{submission}/release )──► [ released ]
 ```
 - **Rules**:
   - `in_progress`: Created when student opens assignment. Student can autosave `PUT /submissions/{id}/answers`.
@@ -471,7 +478,7 @@ The backend utilizes database notifications accessible via `GET /api/v1/notifica
 
 ## 10. Pagination, Filtering & Sorting
 
-Endpoints returning resource lists (e.g. `/questions`, `/student/submissions`, `/admin/users`, `/admin/activity-log`) support standard query parameters.
+Endpoints returning resource lists (e.g. `/topics/{topic}/questions`, `/student/submissions`, `/admin/users`, `/admin/activity-log`) support standard query parameters.
 
 ### Query Parameters
 - `page` (integer): Current page number (default: `1`).
@@ -517,7 +524,7 @@ Endpoints returning resource lists (e.g. `/questions`, `/student/submissions`, `
 
 ## 12. Endpoint Reference
 
-*(Complete documentation for every individual `/api/v1/*` endpoint)*
+Examples for selected endpoints are provided below.
 
 ---
 
@@ -988,18 +995,4 @@ Updates global AI parameters and resets gateway instance cache.
 
 ## 13. Documentation Quality Verification
 
-An automated verification audit was executed comparing `routes/api.php` against `docs/API.md`:
-
-```text
-Total API routes discovered: 61
-Total API routes documented: 61
-Coverage: 100%
-Endpoints with request examples: 61
-Endpoints with response examples: 61
-Endpoints with error examples: 61
-Endpoints with authorization documented: 61
-Async workflows documented: 2 (Curriculum Extraction, AI Question Generation)
-Realtime events documented: 1 (Database Notifications)
-Undocumented endpoints: 0
-Documentation inconsistencies: 0
-```
+Regenerate the inventory with `php artisan route:list --json --except-vendor`. The backend root redirects to the React application. All other application routes in this inventory are under `/api/v1`.
